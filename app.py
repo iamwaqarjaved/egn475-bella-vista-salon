@@ -4,7 +4,7 @@ import sqlite3
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
-from flask import Flask, abort, redirect, render_template, request, url_for
+from flask import Flask, abort, flash, redirect, render_template, request, url_for
 
 import db
 
@@ -138,9 +138,48 @@ APPOINTMENTS = [
 ]
 
 app = Flask(__name__)
+app.config["SECRET_KEY"] = (
+    os.environ.get("FLASK_SECRET_KEY") or "bella-vista-development-secret-key"
+)
 os.makedirs(app.instance_path, exist_ok=True)
 app.config["DATABASE"] = os.path.join(app.instance_path, "salon.sqlite")
 db.init_app(app)
+
+
+def validate_service_form(form):
+    errors = []
+    name = form.get("name", "").strip()
+    description = form.get("description", "").strip()
+    raw_duration = form.get("duration_minutes", "").strip()
+    raw_price = form.get("price", "").strip()
+
+    if not name:
+        errors.append("Service name is required.")
+    elif len(name) > 80:
+        errors.append("Service name must be 80 characters or fewer.")
+
+    if not description:
+        errors.append("Service description is required.")
+
+    try:
+        duration_minutes = int(raw_duration)
+    except ValueError:
+        errors.append("Duration must be a whole number between 15 and 240 minutes.")
+    else:
+        if not 15 <= duration_minutes <= 240:
+            errors.append("Duration must be between 15 and 240 minutes.")
+
+    try:
+        price = Decimal(raw_price)
+    except (InvalidOperation, ValueError):
+        errors.append("Price must be a valid amount greater than $0.00.")
+    else:
+        if not price.is_finite() or price <= 0:
+            errors.append("Price must be greater than $0.00.")
+        elif price.as_tuple().exponent < -2:
+            errors.append("Price must have no more than two decimal places.")
+
+    return errors
 
 
 @app.route("/")
@@ -173,7 +212,7 @@ def services_admin():
 @app.route("/admin/services/new", methods=["GET", "POST"])
 def create_service():
     if request.method == "GET":
-        return render_template("service_new.html", form_data={}, error=None)
+        return render_template("service_new.html", form_data={}, errors=[])
 
     form_data = {
         "name": request.form.get("name", ""),
@@ -182,35 +221,25 @@ def create_service():
         "price": request.form.get("price", ""),
     }
 
-    def render_form_error(message):
+    def render_form_errors(errors):
         return (
             render_template(
                 "service_new.html",
                 form_data=form_data,
-                error=message,
+                errors=errors,
             ),
             400,
         )
 
+    errors = validate_service_form(form_data)
+    if errors:
+        return render_form_errors(errors)
+
     name = form_data["name"].strip()
     description = form_data["description"].strip()
-    if not name:
-        return render_form_error("Service name is required.")
-    if not description:
-        return render_form_error("Service description is required.")
-
-    try:
-        duration_minutes = int(form_data["duration_minutes"])
-        price = Decimal(form_data["price"])
-    except (InvalidOperation, ValueError):
-        return render_form_error("Enter a whole number for duration and a valid price.")
-
-    if duration_minutes <= 0 or not price.is_finite() or price < 0:
-        return render_form_error("Duration must be positive and price non-negative.")
-
+    duration_minutes = int(form_data["duration_minutes"])
+    price = Decimal(form_data["price"])
     price_in_cents = price * 100
-    if price_in_cents != price_in_cents.to_integral_value():
-        return render_form_error("Price must have no more than two decimal places.")
 
     database = db.get_db()
     try:
@@ -224,9 +253,10 @@ def create_service():
     except sqlite3.IntegrityError as error:
         if str(error) != "UNIQUE constraint failed: services.name":
             raise
-        return render_form_error("A service with this name already exists.")
+        return render_form_errors(["A service with this name already exists."])
 
     database.commit()
+    flash("Service created successfully.", "success")
     return redirect(url_for("services"))
 
 
