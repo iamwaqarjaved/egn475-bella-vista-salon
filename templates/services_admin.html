@@ -41,6 +41,7 @@
                 <th scope="col">Description</th>
                 <th scope="col">Duration</th>
                 <th scope="col">Price</th>
+                <th scope="col">Status</th>
                 <th scope="col">Actions</th>
               </tr>
             </thead>
@@ -52,9 +53,29 @@
                   <td>{{ service.duration_minutes }} minutes</td>
                   <td>${{ "%.2f"|format(service.price_cents / 100) }}</td>
                   <td>
+                    {% if service.active %}
+                      <span class="service-status">Active</span>
+                    {% else %}
+                      <span class="service-status">Inactive</span>
+                    {% endif %}
+                  </td>
+                  <td>
                     <div class="row-actions">
                       <a href="{{ url_for('edit_service', service_id=service.id) }}">Edit</a>
-                      <button type="button" class="remove-button">Remove</button>
+                      {% if service.active %}
+                        <form
+                          action="{{ url_for('delete_service', service_id=service.id) }}"
+                          method="post"
+                          aria-label="Delete {{ service.name }}"
+                          onsubmit="return confirm('Delete this service?');"
+                        >
+                          <button
+                            type="submit"
+                            class="remove-button"
+                            aria-label="Delete {{ service.name }}"
+                          >Delete</button>
+                        </form>
+                      {% endif %}
                     </div>
                   </td>
                 </tr>
@@ -63,7 +84,7 @@
           </table>
         </div>
         <p class="sample-note">
-          Edit service details here. Remove is not available yet.
+          Services referenced by appointments are marked inactive instead of deleted.
         </p>
       </section>
     {% else %}

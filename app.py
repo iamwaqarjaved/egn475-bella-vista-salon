@@ -210,7 +210,7 @@ def services_admin():
         db.get_db()
         .execute(
             """
-            SELECT id, name, description, duration_minutes, price_cents
+            SELECT id, name, description, duration_minutes, price_cents, active
             FROM services
             ORDER BY name
             """
@@ -342,6 +342,62 @@ def edit_service(service_id):
 
     database.commit()
     flash("Service updated successfully.", "success")
+    return redirect(url_for("services_admin"))
+
+
+@app.route("/admin/services/<int:service_id>/delete", methods=["POST"])
+def delete_service(service_id):
+    database = db.get_db()
+    service = database.execute(
+        "SELECT id, name FROM services WHERE id = ?",
+        (service_id,),
+    ).fetchone()
+    if service is None:
+        abort(404)
+
+    appointment = database.execute(
+        "SELECT id FROM appointments WHERE service_id = ? LIMIT 1",
+        (service_id,),
+    ).fetchone()
+    if appointment is not None:
+        database.execute(
+            "UPDATE services SET active = 0 WHERE id = ?",
+            (service_id,),
+        )
+        database.commit()
+        flash(
+            f"{service['name']} was marked inactive because appointments reference it.",
+            "success",
+        )
+        return redirect(url_for("services_admin"))
+
+    try:
+        database.execute("DELETE FROM services WHERE id = ?", (service_id,))
+        database.commit()
+    except sqlite3.IntegrityError as error:
+        if str(error) != "FOREIGN KEY constraint failed":
+            raise
+
+        database.rollback()
+        appointment = database.execute(
+            "SELECT id FROM appointments WHERE service_id = ? LIMIT 1",
+            (service_id,),
+        ).fetchone()
+        if appointment is None:
+            raise
+
+        database.execute(
+            "UPDATE services SET active = 0 WHERE id = ?",
+            (service_id,),
+        )
+        database.commit()
+        flash(
+            f"{service['name']} was marked inactive because appointments reference it.",
+            "success",
+        )
+        return redirect(url_for("services_admin"))
+
+    flash(f"{service['name']} was deleted successfully.", "success")
     return redirect(url_for("services_admin"))
 
 

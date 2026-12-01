@@ -111,6 +111,10 @@
   min-width: 10rem;
 }
 
+.row-actions form {
+  margin: 0;
+}
+
 .row-actions button {
   width: auto;
   margin: 0;
