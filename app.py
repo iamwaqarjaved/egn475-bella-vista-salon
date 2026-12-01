@@ -206,7 +206,18 @@ def services():
 
 @app.route("/services/admin")
 def services_admin():
-    return render_template("services_admin.html", services=SERVICES)
+    services = (
+        db.get_db()
+        .execute(
+            """
+            SELECT id, name, description, duration_minutes, price_cents
+            FROM services
+            ORDER BY name
+            """
+        )
+        .fetchall()
+    )
+    return render_template("services_admin.html", services=services)
 
 
 @app.route("/admin/services/new", methods=["GET", "POST"])
@@ -258,6 +269,80 @@ def create_service():
     database.commit()
     flash("Service created successfully.", "success")
     return redirect(url_for("services"))
+
+
+@app.route("/admin/services/<int:service_id>/edit", methods=["GET", "POST"])
+def edit_service(service_id):
+    database = db.get_db()
+    service = database.execute(
+        """
+        SELECT id, name, description, duration_minutes, price_cents
+        FROM services
+        WHERE id = ?
+        """,
+        (service_id,),
+    ).fetchone()
+    if service is None:
+        abort(404)
+
+    if request.method == "GET":
+        form_data = {
+            "name": service["name"],
+            "description": service["description"],
+            "duration_minutes": service["duration_minutes"],
+            "price": f"{Decimal(service['price_cents']) / Decimal('100'):.2f}",
+        }
+        return render_template(
+            "service_edit.html",
+            service=service,
+            form_data=form_data,
+            errors=[],
+        )
+
+    form_data = {
+        "name": request.form.get("name", ""),
+        "description": request.form.get("description", ""),
+        "duration_minutes": request.form.get("duration_minutes", ""),
+        "price": request.form.get("price", ""),
+    }
+
+    def render_form_errors(errors):
+        return (
+            render_template(
+                "service_edit.html",
+                service=service,
+                form_data=form_data,
+                errors=errors,
+            ),
+            400,
+        )
+
+    errors = validate_service_form(form_data)
+    if errors:
+        return render_form_errors(errors)
+
+    name = form_data["name"].strip()
+    description = form_data["description"].strip()
+    duration_minutes = int(form_data["duration_minutes"])
+    price_in_cents = int(Decimal(form_data["price"]) * 100)
+
+    try:
+        database.execute(
+            """
+            UPDATE services
+            SET name = ?, description = ?, duration_minutes = ?, price_cents = ?
+            WHERE id = ?
+            """,
+            (name, description, duration_minutes, price_in_cents, service_id),
+        )
+    except sqlite3.IntegrityError as error:
+        if str(error) != "UNIQUE constraint failed: services.name":
+            raise
+        return render_form_errors(["A service with this name already exists."])
+
+    database.commit()
+    flash("Service updated successfully.", "success")
+    return redirect(url_for("services_admin"))
 
 
 @app.route("/services/<int:service_id>")
