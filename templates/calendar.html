@@ -37,9 +37,6 @@
       <p class="schedule-date">Schedule for {{ human_readable_date }}</p>
 
       {% if appointments %}
-        <p class="sample-note" id="actions-note">
-          Status transition controls are not available in this stage.
-        </p>
         <div
           class="table-scroll"
           role="region"
@@ -70,23 +67,35 @@
                     </span>
                   </td>
                   <td>
-                    {% if appointment.status == "Pending" %}
+                    {% if appointment.available_transitions %}
                       <div class="row-actions">
-                        <button type="button" aria-describedby="actions-note">Confirm</button>
-                        <button
-                          type="button"
-                          class="cancel-button"
-                          aria-describedby="actions-note"
-                        >Cancel</button>
-                      </div>
-                    {% elif appointment.status == "Confirmed" %}
-                      <div class="row-actions">
-                        <button type="button" aria-describedby="actions-note">Mark Completed</button>
-                        <button
-                          type="button"
-                          class="cancel-button"
-                          aria-describedby="actions-note"
-                        >Cancel</button>
+                        {% for new_status in appointment.available_transitions %}
+                          <form
+                            action="{{ url_for('update_appointment_status', appointment_id=appointment.id) }}"
+                            method="post"
+                          >
+                            <input
+                              type="hidden"
+                              name="expected_status"
+                              value="{{ appointment.status }}"
+                            >
+                            <input
+                              type="hidden"
+                              name="new_status"
+                              value="{{ new_status }}"
+                            >
+                            <input
+                              type="hidden"
+                              name="appointment_date"
+                              value="{{ appointment.appointment_date_iso }}"
+                            >
+                            <button
+                              type="submit"
+                              class="{{ 'cancel-button' if new_status == 'Canceled' else '' }}"
+                              aria-label="{{ status_action_labels[new_status] }} appointment for {{ appointment.customer_name }}"
+                            >{{ status_action_labels[new_status] }}</button>
+                          </form>
+                        {% endfor %}
                       </div>
                     {% else %}
                       No further action

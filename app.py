@@ -137,6 +137,19 @@ APPOINTMENTS = [
     },
 ]
 
+APPOINTMENT_STATUS_TRANSITIONS = {
+    "Pending": ("Confirmed", "Canceled"),
+    "Confirmed": ("Completed", "Canceled"),
+    "Completed": (),
+    "Canceled": (),
+}
+
+APPOINTMENT_STATUS_ACTION_LABELS = {
+    "Confirmed": "Confirm",
+    "Completed": "Mark Completed",
+    "Canceled": "Cancel",
+}
+
 app = Flask(__name__)
 app.config["SECRET_KEY"] = (
     os.environ.get("FLASK_SECRET_KEY") or "bella-vista-development-secret-key"
@@ -704,12 +717,61 @@ def staff_calendar():
         .fetchall()
     )
     appointments = [appointment_for_view(row) for row in appointment_rows]
+    for appointment in appointments:
+        appointment["available_transitions"] = APPOINTMENT_STATUS_TRANSITIONS.get(
+            appointment["status"],
+            (),
+        )
 
     return render_template(
         "calendar.html",
         appointments=appointments,
         selected_date=selected_date,
+        status_action_labels=APPOINTMENT_STATUS_ACTION_LABELS,
         human_readable_date=(
             f"{parsed_date:%B} {parsed_date.day}, {parsed_date.year}"
         ),
     )
+
+
+@app.route(
+    "/admin/appointments/<int:appointment_id>/status",
+    methods=["POST"],
+)
+def update_appointment_status(appointment_id):
+    database = db.get_db()
+    appointment = database.execute(
+        "SELECT id, status, date FROM appointments WHERE id = ?",
+        (appointment_id,),
+    ).fetchone()
+    if appointment is None:
+        abort(404)
+
+    expected_status = request.form.get("expected_status", "")
+    if not expected_status:
+        return "Expected current appointment status is required.", 400
+    if expected_status != appointment["status"]:
+        return "Appointment status changed. Reload the calendar and try again.", 409
+
+    new_status = request.form.get("new_status", "")
+    if new_status not in APPOINTMENT_STATUS_TRANSITIONS.get(
+        appointment["status"],
+        (),
+    ):
+        return "Invalid appointment status transition.", 400
+
+    update = database.execute(
+        """
+        UPDATE appointments
+        SET status = ?
+        WHERE id = ? AND status = ?
+        """,
+        (new_status, appointment_id, expected_status),
+    )
+    if update.rowcount != 1:
+        database.rollback()
+        return "Appointment status changed. Reload the calendar and try again.", 409
+
+    database.commit()
+    flash(f"Appointment status updated to {new_status}.", "success")
+    return redirect(url_for("staff_calendar", date=appointment["date"]))
