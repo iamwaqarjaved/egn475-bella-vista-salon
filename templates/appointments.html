@@ -42,7 +42,6 @@
     {% if appointments %}
       <section class="results-section" aria-labelledby="results-heading">
         <h2 id="results-heading">Appointment Results</h2>
-        <p>All appointment records and dates below are illustrative sample data.</p>
         <div
           class="table-scroll"
           role="region"
@@ -79,8 +78,16 @@
       </section>
     {% else %}
       <section class="empty-state" aria-labelledby="empty-heading">
-        <h2 id="empty-heading">No Appointments Found.</h2>
-        <p>No appointments found. Book your next salon visit.</p>
+        <h2 id="empty-heading">
+          {% if contact_query %}No Appointments Found{% else %}Find Your Appointments{% endif %}
+        </h2>
+        <p>
+          {% if contact_query %}
+            No appointments matched that contact information. Check it and try again.
+          {% else %}
+            Enter the email address or phone number used when booking to find your appointments.
+          {% endif %}
+        </p>
         <a href="{{ url_for('book') }}" role="button">Book Another Appointment</a>
       </section>
     {% endif %}

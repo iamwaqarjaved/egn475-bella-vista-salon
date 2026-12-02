@@ -1,7 +1,7 @@
 import os
 import re
 import sqlite3
-from datetime import date, datetime
+from datetime import date, datetime, time
 from decimal import Decimal, InvalidOperation
 
 from flask import Flask, abort, flash, redirect, render_template, request, url_for
@@ -180,6 +180,80 @@ def validate_service_form(form):
             errors.append("Price must have no more than two decimal places.")
 
     return errors
+
+
+def validate_appointment_form(form):
+    errors = []
+    client_name = form.get("client_name", "").strip()
+    client_email = form.get("client_email", "").strip()
+    client_phone = form.get("client_phone", "").strip()
+    raw_date = form.get("appointment_date", "").strip()
+    raw_time = form.get("appointment_time", "").strip()
+
+    if not client_name:
+        errors.append("Full name is required.")
+
+    if not client_email and not client_phone:
+        errors.append("Provide an email address or phone number.")
+    if client_email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", client_email):
+        errors.append("Enter a valid email address.")
+    if client_phone and (
+        not re.fullmatch(r"[0-9()+.\- ]+", client_phone)
+        or not 7 <= len(re.sub(r"\D", "", client_phone)) <= 15
+    ):
+        errors.append("Enter a valid phone number.")
+
+    try:
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", raw_date):
+            raise ValueError
+        appointment_date = date.fromisoformat(raw_date)
+    except ValueError:
+        errors.append("Enter a valid appointment date.")
+    else:
+        if appointment_date < date.today():
+            errors.append("Appointment date cannot be in the past.")
+
+    try:
+        if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", raw_time):
+            raise ValueError
+        appointment_time = datetime.strptime(raw_time, "%H:%M").time()
+    except ValueError:
+        errors.append("Enter a valid appointment time.")
+    else:
+        if not time(9, 0) <= appointment_time <= time(17, 30):
+            errors.append("Appointment time must be between 09:00 and 17:30.")
+
+    return errors
+
+
+def display_appointment_date(value):
+    try:
+        parsed_date = date.fromisoformat(value)
+    except ValueError:
+        return value
+    return f"{parsed_date:%B} {parsed_date.day}, {parsed_date.year}"
+
+
+def display_appointment_time(value):
+    try:
+        parsed_time = datetime.strptime(value, "%H:%M")
+    except ValueError:
+        return value
+    return parsed_time.strftime("%I:%M %p").lstrip("0")
+
+
+def appointment_for_view(row):
+    return {
+        "id": row["id"],
+        "customer_name": row["client_name"],
+        "email": row["client_email"] or row["client_phone"] or "",
+        "service_name": row["service_name"],
+        "appointment_date": display_appointment_date(row["date"]),
+        "appointment_date_iso": row["date"],
+        "appointment_time": display_appointment_time(row["time"]),
+        "duration_minutes": row["duration_minutes"],
+        "status": row["status"],
+    }
 
 
 @app.route("/")
@@ -415,6 +489,16 @@ def service_detail(service_id):
 
 @app.route("/book")
 def book():
+    database = db.get_db()
+    services = database.execute(
+        """
+        SELECT id, name, description, duration_minutes, price_cents
+        FROM services
+        WHERE active = 1
+        ORDER BY name
+        """
+    ).fetchall()
+
     raw_service_id = request.args.get("service_id")
     selected_service = None
     if raw_service_id is not None:
@@ -424,7 +508,7 @@ def book():
             abort(404)
 
         selected_service = next(
-            (item for item in SERVICES if item["id"] == service_id),
+            (service for service in services if service["id"] == service_id),
             None,
         )
         if selected_service is None:
@@ -432,55 +516,154 @@ def book():
 
     return render_template(
         "book.html",
-        SERVICES=SERVICES,
+        services=services,
         selected_service=selected_service,
-        appointment_slots=APPOINTMENT_SLOTS,
-    )
-
-
-@app.route("/book/review")
-def booking_review():
-    raw_service_id = request.args.get("service_id")
-    if raw_service_id is None:
-        abort(404)
-
-    try:
-        service_id = int(raw_service_id)
-    except ValueError:
-        abort(404)
-
-    service = next(
-        (item for item in SERVICES if item["id"] == service_id),
-        None,
-    )
-    if service is None:
-        abort(404)
-
-    return render_template(
-        "review_confirm.html",
-        service=service,
         appointment_date=request.args.get("appointment_date", ""),
         appointment_time=request.args.get("appointment_time", ""),
+        minimum_date=date.today().isoformat(),
     )
+
+
+@app.route("/book/review", methods=["GET", "POST"])
+def booking_review():
+    submitted_data = request.form if request.method == "POST" else request.args
+    form_data = {
+        "service_id": submitted_data.get("service_id", ""),
+        "appointment_date": submitted_data.get("appointment_date", ""),
+        "appointment_time": submitted_data.get("appointment_time", ""),
+        "client_name": submitted_data.get("client_name", ""),
+        "client_email": submitted_data.get("client_email", ""),
+        "client_phone": submitted_data.get("client_phone", ""),
+    }
+
+    database = db.get_db()
+    try:
+        service_id = int(form_data["service_id"])
+    except ValueError:
+        service_id = None
+
+    service = None
+    errors = []
+    if service_id is None:
+        if request.method == "GET":
+            abort(404)
+        errors.append("Please select a valid active service.")
+    else:
+        service = database.execute(
+            """
+            SELECT id, name, description, duration_minutes, price_cents
+            FROM services
+            WHERE id = ? AND active = 1
+            """,
+            (service_id,),
+        ).fetchone()
+        if service is None:
+            if request.method == "GET":
+                abort(404)
+            errors.append("This service is unavailable. Choose an active service.")
+
+    if request.method == "GET":
+        return render_template(
+            "review_confirm.html",
+            service=service,
+            form_data=form_data,
+            errors=errors,
+            display_date=display_appointment_date(form_data["appointment_date"]),
+            display_time=display_appointment_time(form_data["appointment_time"]),
+        )
+
+    errors.extend(validate_appointment_form(form_data))
+    if errors:
+        return (
+            render_template(
+                "review_confirm.html",
+                service=service,
+                form_data=form_data,
+                errors=errors,
+                display_date=display_appointment_date(form_data["appointment_date"]),
+                display_time=display_appointment_time(form_data["appointment_time"]),
+            ),
+            400,
+        )
+
+    database.execute(
+        """
+        INSERT INTO appointments (
+            service_id, client_name, client_email, client_phone, date, time
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            service_id,
+            form_data["client_name"].strip(),
+            form_data["client_email"].strip() or None,
+            form_data["client_phone"].strip() or None,
+            form_data["appointment_date"],
+            form_data["appointment_time"],
+        ),
+    )
+    database.commit()
+    flash("Appointment request submitted successfully.", "success")
+    contact = form_data["client_email"].strip() or form_data["client_phone"].strip()
+    return redirect(url_for("appointment_history", contact=contact))
 
 
 @app.route("/appointments")
 def appointment_history():
     contact_query = request.args.get("contact", "").strip()
-    if contact_query:
-        normalized_contact = contact_query.casefold()
-        normalized_phone = re.sub(r"\D", "", contact_query)
-        appointments = [
-            appointment
-            for appointment in APPOINTMENTS
-            if appointment["email"].casefold() == normalized_contact
-            or (
-                normalized_phone
-                and re.sub(r"\D", "", appointment["phone"]) == normalized_phone
-            )
-        ]
-    else:
-        appointments = APPOINTMENTS.copy()
+    normalized_phone = re.sub(r"\D", "", contact_query)
+    appointments = (
+        db.get_db()
+        .execute(
+            """
+            SELECT
+                a.id,
+                a.client_name,
+                a.client_email,
+                a.client_phone,
+                a.date,
+                a.time,
+                a.status,
+                s.name AS service_name,
+                s.duration_minutes
+            FROM appointments AS a
+            JOIN services AS s ON s.id = a.service_id
+            WHERE
+                ? != ''
+                AND (
+                    lower(COALESCE(a.client_email, '')) = lower(?)
+                    OR (
+                        ? != ''
+                        AND replace(
+                            replace(
+                                replace(
+                                    replace(
+                                        replace(
+                                            replace(COALESCE(a.client_phone, ''), ' ', ''),
+                                            '-', ''
+                                        ),
+                                        '(', ''
+                                    ),
+                                    ')', ''
+                                ),
+                                '+', ''
+                            ),
+                            '.', ''
+                        ) = ?
+                    )
+                )
+            ORDER BY a.date DESC, a.time DESC, a.id DESC
+            """,
+            (
+                contact_query,
+                contact_query,
+                normalized_phone,
+                normalized_phone,
+            ),
+        )
+        .fetchall()
+    )
+    appointments = [appointment_for_view(row) for row in appointments]
 
     return render_template(
         "appointments.html",
@@ -491,23 +674,36 @@ def appointment_history():
 
 @app.route("/calendar")
 def staff_calendar():
-    selected_date = request.args.get("date", "2026-11-12")
+    selected_date = request.args.get("date", date.today().isoformat())
     try:
         parsed_date = date.fromisoformat(selected_date)
     except ValueError:
         abort(400)
 
-    appointments = [
-        appointment
-        for appointment in APPOINTMENTS
-        if appointment["appointment_date_iso"] == selected_date
-    ]
-    appointments.sort(
-        key=lambda appointment: datetime.strptime(
-            appointment["appointment_time"],
-            "%I:%M %p",
+    appointment_rows = (
+        db.get_db()
+        .execute(
+            """
+            SELECT
+                a.id,
+                a.client_name,
+                a.client_email,
+                a.client_phone,
+                a.date,
+                a.time,
+                a.status,
+                s.name AS service_name,
+                s.duration_minutes
+            FROM appointments AS a
+            JOIN services AS s ON s.id = a.service_id
+            WHERE a.date = ?
+            ORDER BY a.time, a.id
+            """,
+            (selected_date,),
         )
+        .fetchall()
     )
+    appointments = [appointment_for_view(row) for row in appointment_rows]
 
     return render_template(
         "calendar.html",

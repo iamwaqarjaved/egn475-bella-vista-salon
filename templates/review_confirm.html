@@ -16,73 +16,114 @@
   </header>
 
   <div class="review-content">
-    <article class="appointment-summary" aria-labelledby="summary-heading">
-      <h2 id="summary-heading">Appointment Summary</h2>
-      <dl class="appointment-details">
-        <div>
-          <dt>Selected Service</dt>
-          <dd>{{ service.name }}</dd>
-        </div>
-        <div>
-          <dt>Description</dt>
-          <dd>{{ service.description }}</dd>
-        </div>
-        <div>
-          <dt>Duration</dt>
-          <dd>{{ service.duration_minutes }} minutes</dd>
-        </div>
-        <div>
-          <dt>Price</dt>
-          <dd>${{ "%.2f"|format(service.price_cents / 100) }}</dd>
-        </div>
-        <div>
-          <dt>Appointment Date</dt>
-          <dd>{{ appointment_date or "Not selected" }}</dd>
-        </div>
-        <div>
-          <dt>Appointment Time</dt>
-          <dd>{{ appointment_time or "Not selected" }}</dd>
-        </div>
-      </dl>
-      <p class="sample-note">
-        Appointment details and prices are illustrative sample information.
-      </p>
-    </article>
+    {% if errors %}
+      <div role="alert" aria-labelledby="booking-errors-heading">
+        <h2 id="booking-errors-heading">Please correct the following:</h2>
+        <ul>
+          {% for error in errors %}
+            <li>{{ error }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
 
-    <section class="client-information" aria-labelledby="client-heading">
-      <h2 id="client-heading">Client Information</h2>
-      <label for="full-name">Full Name</label>
-      <input type="text" id="full-name" autocomplete="name">
-
-      <label for="email">Email Address</label>
+    <form action="{{ url_for('booking_review') }}" method="post">
+      <input type="hidden" name="service_id" value="{{ form_data.get('service_id', '') }}">
       <input
-        type="email"
-        id="email"
-        autocomplete="email"
-        aria-describedby="contact-note"
+        type="hidden"
+        name="appointment_date"
+        value="{{ form_data.get('appointment_date', '') }}"
+      >
+      <input
+        type="hidden"
+        name="appointment_time"
+        value="{{ form_data.get('appointment_time', '') }}"
       >
 
-      <label for="phone">Phone Number</label>
-      <input
-        type="tel"
-        id="phone"
-        autocomplete="tel"
-        aria-describedby="contact-note"
-      >
-      <small id="contact-note">
-        At least one valid contact method is required: email address or phone number.
-      </small>
-    </section>
+      <article class="appointment-summary" aria-labelledby="summary-heading">
+        <h2 id="summary-heading">Appointment Summary</h2>
+        <dl class="appointment-details">
+          <div>
+            <dt>Selected Service</dt>
+            <dd>{{ service.name if service else "Unavailable service" }}</dd>
+          </div>
+          {% if service %}
+            <div>
+              <dt>Description</dt>
+              <dd>{{ service.description }}</dd>
+            </div>
+            <div>
+              <dt>Duration</dt>
+              <dd>{{ service.duration_minutes }} minutes</dd>
+            </div>
+            <div>
+              <dt>Price</dt>
+              <dd>${{ "%.2f"|format(service.price_cents / 100) }}</dd>
+            </div>
+          {% endif %}
+          <div>
+            <dt>Appointment Date</dt>
+            <dd>{{ display_date or "Not selected" }}</dd>
+          </div>
+          <div>
+            <dt>Appointment Time</dt>
+            <dd>{{ display_time or "Not selected" }}</dd>
+          </div>
+        </dl>
+      </article>
 
-    <aside class="booking-notice" aria-label="Booking status and notice">
-      <p>Your appointment request will require staff confirmation.</p>
-      <p><strong>Illustrative initial status:</strong> Pending</p>
-      <p>No appointment has been saved or submitted.</p>
-    </aside>
+      <section class="client-information" aria-labelledby="client-heading">
+        <h2 id="client-heading">Client Information</h2>
+        <label for="full-name">Full Name</label>
+        <input
+          type="text"
+          id="full-name"
+          name="client_name"
+          autocomplete="name"
+          value="{{ form_data.get('client_name', '') }}"
+          required
+        >
 
-    <nav class="form-actions" aria-label="Appointment actions">
-      <a href="{{ url_for('book', service_id=service.id) }}">Back to Availability</a>
-      <button type="button">Confirm Appointment</button>
-    </nav>
+        <label for="email">Email Address</label>
+        <input
+          type="email"
+          id="email"
+          name="client_email"
+          autocomplete="email"
+          value="{{ form_data.get('client_email', '') }}"
+          aria-describedby="contact-note"
+        >
+
+        <label for="phone">Phone Number</label>
+        <input
+          type="tel"
+          id="phone"
+          name="client_phone"
+          autocomplete="tel"
+          value="{{ form_data.get('client_phone', '') }}"
+          aria-describedby="contact-note"
+        >
+        <small id="contact-note">
+          At least one valid contact method is required: email address or phone number.
+        </small>
+      </section>
+
+      <aside class="booking-notice" aria-label="Booking status and notice">
+        <p>Your appointment request will require staff confirmation.</p>
+        <p><strong>Initial status:</strong> Pending</p>
+      </aside>
+
+      <nav class="form-actions" aria-label="Appointment actions">
+        <a
+          href="{{ url_for(
+            'book',
+            service_id=service.id if service else None,
+            appointment_date=form_data.get('appointment_date', ''),
+            appointment_time=form_data.get('appointment_time', '')
+          ) }}"
+        >Back to Availability</a>
+        <button type="submit">Confirm Appointment</button>
+      </nav>
+    </form>
   </div>
 {% endblock %}

@@ -25,7 +25,7 @@
       <option value="" disabled {% if not selected_service %}selected{% endif %}>
         Choose a service
       </option>
-      {% for service in SERVICES %}
+      {% for service in services %}
         <option
           value="{{ service.id }}"
           {% if selected_service and service.id == selected_service.id %}selected{% endif %}
@@ -40,37 +40,23 @@
       type="date"
       id="appointment-date"
       name="appointment_date"
+      min="{{ minimum_date }}"
+      value="{{ appointment_date }}"
       required
     >
 
-    <fieldset>
-      <legend>Available Appointment Times</legend>
-      <p id="time-slot-note">
-        Displayed times are illustrative; 11:00 AM is unavailable.
-      </p>
-      <div class="time-slots">
-        {% for slot in appointment_slots %}
-          <label class="time-slot{% if not slot.available %} unavailable{% endif %}">
-            <input
-              type="radio"
-              name="appointment_time"
-              value="{{ slot.time }}"
-              aria-describedby="time-slot-note"
-              {% if slot.available %}required{% else %}disabled{% endif %}
-            >
-            {{ slot.time }}
-          </label>
-        {% endfor %}
-      </div>
-    </fieldset>
-
-    <div class="availability-legend" aria-label="Time slot availability legend">
-      <span><span class="legend-swatch" aria-hidden="true"></span>Available</span>
-      <span>
-        <span class="legend-swatch unavailable" aria-hidden="true"></span>
-        Unavailable
-      </span>
-    </div>
+    <label for="appointment-time">Choose Appointment Time</label>
+    <input
+      type="time"
+      id="appointment-time"
+      name="appointment_time"
+      min="09:00"
+      max="17:30"
+      step="60"
+      value="{{ appointment_time }}"
+      required
+    >
+    <small>Appointment times are available between 9:00 AM and 5:30 PM.</small>
 
     <nav class="form-actions" aria-label="Booking actions">
       <a href="{{ url_for('services') }}">Back to Services</a>
