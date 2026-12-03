@@ -19,6 +19,9 @@ class AppointmentPersistenceTests(unittest.TestCase):
         self.original_database = app.config["DATABASE"]
         self.original_testing = app.config.get("TESTING", False)
         self.original_snapshot = self.database_snapshot(DATABASE_PATH)
+        self.original_appointment_count = len(
+            self.original_snapshot[0]["appointments"][1]
+        )
         self.temp_directory = tempfile.TemporaryDirectory()
         self.test_database = Path(self.temp_directory.name) / "salon.sqlite"
         shutil.copy2(DATABASE_PATH, self.test_database)
@@ -143,10 +146,17 @@ class AppointmentPersistenceTests(unittest.TestCase):
 
     def test_new_appointment_is_visible_in_customer_history(self):
         response = self.post_booking()
+        with self.connect_test_database() as database:
+            appointment_id = database.execute(
+                "SELECT id FROM appointments WHERE client_email = ?",
+                ("taylor.guest@example.com",),
+            ).fetchone()["id"]
         history = self.client.get(response.headers["Location"])
         page = history.get_data(as_text=True)
 
         self.assertEqual(history.status_code, 200)
+        self.assertIn("Appointment Reference", page)
+        self.assertIn(f"<td>#{appointment_id}</td>", page)
         self.assertIn("Premium Hair Treatment", page)
         expected_date = date.fromisoformat(self.appointment_date)
         self.assertIn(
@@ -212,20 +222,66 @@ class AppointmentPersistenceTests(unittest.TestCase):
     def test_success_flash_is_shown_once_and_refresh_does_not_duplicate(self):
         response = self.post_booking()
         location = response.headers["Location"]
+        with self.connect_test_database() as database:
+            appointment_id = database.execute(
+                "SELECT id FROM appointments WHERE client_email = ?",
+                ("taylor.guest@example.com",),
+            ).fetchone()["id"]
+
         first_page = self.client.get(location)
+        success_message = (
+            "Appointment request submitted successfully. "
+            f"Appointment reference number: #{appointment_id}."
+        )
         self.assertEqual(
             first_page.get_data(as_text=True).count(
-                "Appointment request submitted successfully."
+                success_message
             ),
             1,
+        )
+        self.assertIn(
+            f"<td>#{appointment_id}</td>",
+            first_page.get_data(as_text=True),
         )
 
         refreshed_page = self.client.get(location)
         self.assertNotIn(
-            b"Appointment request submitted successfully.",
+            success_message.encode(),
             refreshed_page.data,
         )
-        self.assertEqual(self.appointment_count(), 5)
+        self.assertEqual(
+            self.appointment_count(),
+            self.original_appointment_count + 1,
+        )
+
+    def test_different_appointments_have_distinct_references(self):
+        first_response = self.post_booking()
+        second_response = self.post_booking(
+            appointment_date=(date.today() + timedelta(days=8)).isoformat(),
+            appointment_time="10:30",
+        )
+        self.assertEqual(first_response.status_code, 302)
+        self.assertEqual(second_response.status_code, 302)
+
+        with self.connect_test_database() as database:
+            appointment_ids = tuple(
+                row["id"]
+                for row in database.execute(
+                    """
+                    SELECT id FROM appointments
+                    WHERE client_email = ?
+                    ORDER BY id
+                    """,
+                    ("taylor.guest@example.com",),
+                ).fetchall()
+            )
+
+        self.assertEqual(len(appointment_ids), 2)
+        self.assertNotEqual(appointment_ids[0], appointment_ids[1])
+        history = self.client.get(second_response.headers["Location"])
+        page = history.get_data(as_text=True)
+        for appointment_id in appointment_ids:
+            self.assertIn(f"#{appointment_id}", page)
 
     def test_missing_date_is_rejected(self):
         self.assert_rejected("Enter a valid appointment date", appointment_date="")
@@ -272,7 +328,10 @@ class AppointmentPersistenceTests(unittest.TestCase):
                     client_email=f"boundary{index}@example.com",
                 )
                 self.assertEqual(response.status_code, 302)
-        self.assertEqual(self.appointment_count(), 6)
+        self.assertEqual(
+            self.appointment_count(),
+            self.original_appointment_count + 2,
+        )
 
     def test_missing_or_malformed_service_id_is_rejected(self):
         self.assert_rejected("valid active service", service_id="")
@@ -324,10 +383,13 @@ class AppointmentPersistenceTests(unittest.TestCase):
             appointments_after = tuple(
                 tuple(row)
                 for row in database.execute(
-                    "SELECT * FROM appointments ORDER BY id LIMIT 4"
+                    "SELECT * FROM appointments ORDER BY id"
                 ).fetchall()
             )
-        self.assertEqual(appointments_after, original_appointments)
+        self.assertEqual(
+            appointments_after[: len(original_appointments)],
+            original_appointments,
+        )
 
     def test_original_database_contents_and_counts_are_unchanged(self):
         original_snapshot, original_integrity_errors = self.original_snapshot
@@ -338,7 +400,10 @@ class AppointmentPersistenceTests(unittest.TestCase):
         self.assertEqual(current_integrity_errors, original_integrity_errors)
         self.assertEqual(current_integrity_errors, ())
         self.assertEqual(len(current_snapshot["services"][1]), 7)
-        self.assertEqual(len(current_snapshot["appointments"][1]), 4)
+        self.assertEqual(
+            len(current_snapshot["appointments"][1]),
+            self.original_appointment_count,
+        )
 
 
 if __name__ == "__main__":

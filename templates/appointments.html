@@ -51,6 +51,7 @@
           <table>
             <thead>
               <tr>
+                <th scope="col">Appointment Reference</th>
                 <th scope="col">Service</th>
                 <th scope="col">Appointment Date</th>
                 <th scope="col">Time</th>
@@ -61,6 +62,7 @@
             <tbody>
               {% for appointment in appointments %}
                 <tr>
+                  <td>#{{ appointment.id }}</td>
                   <td>{{ appointment.service_name }}</td>
                   <td>{{ appointment.appointment_date }}</td>
                   <td>{{ appointment.appointment_time }}</td>

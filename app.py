@@ -599,7 +599,7 @@ def booking_review():
             400,
         )
 
-    database.execute(
+    appointment_cursor = database.execute(
         """
         INSERT INTO appointments (
             service_id, client_name, client_email, client_phone, date, time
@@ -615,8 +615,13 @@ def booking_review():
             form_data["appointment_time"],
         ),
     )
+    appointment_id = appointment_cursor.lastrowid
     database.commit()
-    flash("Appointment request submitted successfully.", "success")
+    flash(
+        f"Appointment request submitted successfully. "
+        f"Appointment reference number: #{appointment_id}.",
+        "success",
+    )
     contact = form_data["client_email"].strip() or form_data["client_phone"].strip()
     return redirect(url_for("appointment_history", contact=contact))
 
