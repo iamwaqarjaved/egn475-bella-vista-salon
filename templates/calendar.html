@@ -7,6 +7,10 @@
     rel="stylesheet"
     href="{{ url_for('static', filename='css/calendar.css') }}"
   >
+  <link
+    rel="stylesheet"
+    href="{{ url_for('static', filename='css/appointment-status-guide.css') }}"
+  >
 {% endblock %}
 
 {% block content %}
@@ -35,6 +39,8 @@
       </form>
 
       <p class="schedule-date">Schedule for {{ human_readable_date }}</p>
+
+      {% include "_appointment_status_guide.html" %}
 
       {% if appointments %}
         <div

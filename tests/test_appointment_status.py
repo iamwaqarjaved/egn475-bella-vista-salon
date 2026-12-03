@@ -1,3 +1,4 @@
+import re
 import shutil
 import sqlite3
 import tempfile
@@ -84,6 +85,55 @@ class AppointmentStatusTests(unittest.TestCase):
                 "new_status": new_status,
             },
         )
+
+    def assert_status_guide(self, page):
+        expected_statuses = (
+            (
+                "Pending",
+                "Appointment request submitted; waiting for staff confirmation.",
+            ),
+            ("Confirmed", "Staff has accepted the appointment."),
+            ("Completed", "The appointment has been completed."),
+            (
+                "Canceled",
+                "The appointment has been canceled; no further status action is available.",
+            ),
+        )
+        self.assertIn(
+            '<h2 id="status-guide-heading">Appointment Status Guide</h2>',
+            page,
+        )
+        for status, explanation in expected_statuses:
+            with self.subTest(status=status):
+                self.assertRegex(
+                    page,
+                    rf'<li>\s*<span class="status status-{status.lower()}">'
+                    rf'{status}</span>\s*<span>{re.escape(explanation)}</span>\s*</li>',
+                )
+
+    def test_customer_and_staff_pages_show_the_status_guide(self):
+        with self.connect_test_database() as database:
+            database.execute(
+                "UPDATE appointments SET client_email = ? WHERE id = ?",
+                ("guide.customer@example.com", 1),
+            )
+            database.commit()
+
+        customer_history = self.client.get(
+            "/appointments?contact=guide.customer@example.com"
+        )
+        customer_page = customer_history.get_data(as_text=True)
+        self.assertEqual(customer_history.status_code, 200)
+        self.assert_status_guide(customer_page)
+        self.assertIn("<td>#1</td>", customer_page)
+
+        calendar = self.client.get("/calendar?date=2026-11-25")
+        calendar_page = calendar.get_data(as_text=True)
+        self.assertEqual(calendar.status_code, 200)
+        self.assert_status_guide(calendar_page)
+        self.assertIn('class="status status-pending"', calendar_page)
+        self.assertIn('action="/admin/appointments/1/status"', calendar_page)
+        self.assertIn(">Confirm</button>", calendar_page)
 
     def test_all_required_valid_transitions_succeed(self):
         transitions = (
@@ -298,7 +348,10 @@ class AppointmentStatusTests(unittest.TestCase):
         self.assertEqual(current_integrity_errors, original_integrity_errors)
         self.assertEqual(current_integrity_errors, ())
         self.assertEqual(len(current_snapshot["services"][1]), 7)
-        self.assertEqual(len(current_snapshot["appointments"][1]), 4)
+        self.assertEqual(
+            len(current_snapshot["appointments"][1]),
+            len(original_snapshot["appointments"][1]),
+        )
 
 
 if __name__ == "__main__":

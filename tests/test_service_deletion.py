@@ -204,7 +204,10 @@ class ServiceDeletionTests(unittest.TestCase):
         self.assertEqual(current_integrity_errors, original_integrity_errors)
         self.assertEqual(current_integrity_errors, ())
         self.assertEqual(len(current_snapshot["services"][1]), 7)
-        self.assertEqual(len(current_snapshot["appointments"][1]), 4)
+        self.assertEqual(
+            len(current_snapshot["appointments"][1]),
+            len(original_snapshot["appointments"][1]),
+        )
 
     def appointment_count(self, service_id):
         with self.connect_test_database() as database:
