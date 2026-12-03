@@ -1,3 +1,4 @@
+import re
 import shutil
 import sqlite3
 import tempfile
@@ -105,6 +106,48 @@ class AppointmentPersistenceTests(unittest.TestCase):
         self.assertEqual(
             self.client.get("/book?service_id=7").status_code,
             404,
+        )
+
+    def test_booking_page_clarifies_requested_time_and_preserves_selections(self):
+        response = self.client.get(
+            "/book?service_id=7"
+            f"&appointment_date={self.appointment_date}"
+            "&appointment_time=10%3A30"
+        )
+        page = response.get_data(as_text=True)
+        lower_page = page.lower()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            "Select your service, preferred date, and requested time.",
+            page,
+        )
+        self.assertRegex(
+            page,
+            r'<label for="appointment-time">Requested Appointment Time</label>',
+        )
+        self.assertIn(
+            "Requested times must be between 9:00 AM and 5:30 PM. "
+            "Staff will review availability and confirm your appointment.",
+            " ".join(page.split()),
+        )
+        self.assertNotIn("appointment times are available", lower_page)
+        self.assertNotIn("available appointment slot", lower_page)
+        self.assertIn('type="time"', page)
+        self.assertIn('min="09:00"', page)
+        self.assertIn('max="17:30"', page)
+        self.assertRegex(page, r'<option\s+value="7"\s+selected\s*>')
+        self.assertIn(f'value="{self.appointment_date}"', page)
+        self.assertIn('value="10:30"', page)
+
+        review = self.client.get(
+            "/book/review?service_id=7"
+            f"&appointment_date={self.appointment_date}"
+            "&appointment_time=10%3A30"
+        )
+        self.assertIn(
+            b"Your appointment request will require staff confirmation.",
+            review.data,
         )
 
     def test_valid_submission_persists_without_creating_a_user(self):
@@ -364,9 +407,12 @@ class AppointmentPersistenceTests(unittest.TestCase):
             client_name="Preserved Guest",
         )
         self.assertEqual(response.status_code, 400)
+        self.assertIn(b'name="service_id" value="7"', response.data)
         self.assertIn(b'value="not-a-date"', response.data)
         self.assertIn(b'value="bad-time"', response.data)
         self.assertIn(b'value="Preserved Guest"', response.data)
+        self.assertIn(b'value="taylor.guest@example.com"', response.data)
+        self.assertIn(b'value="202-555-0142"', response.data)
 
     def test_existing_appointment_records_remain_unchanged_after_booking(self):
         with self.connect_test_database() as database:

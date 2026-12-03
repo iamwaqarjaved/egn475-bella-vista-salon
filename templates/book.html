@@ -12,7 +12,7 @@
 {% block content %}
   <header class="page-intro">
     <h1>Book an Appointment</h1>
-    <p>Select your service, preferred date, and available time.</p>
+    <p>Select your service, preferred date, and requested time.</p>
   </header>
 
   <form
@@ -45,7 +45,7 @@
       required
     >
 
-    <label for="appointment-time">Choose Appointment Time</label>
+    <label for="appointment-time">Requested Appointment Time</label>
     <input
       type="time"
       id="appointment-time"
@@ -56,7 +56,10 @@
       value="{{ appointment_time }}"
       required
     >
-    <small>Appointment times are available between 9:00 AM and 5:30 PM.</small>
+    <small>
+      Requested times must be between 9:00 AM and 5:30 PM. Staff will review
+      availability and confirm your appointment.
+    </small>
 
     <nav class="form-actions" aria-label="Booking actions">
       <a href="{{ url_for('services') }}">Back to Services</a>
