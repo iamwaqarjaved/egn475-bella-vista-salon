@@ -125,6 +125,12 @@ class ErrorPageTests(unittest.TestCase):
         self.assertIn("css/home.css", guest_page)
         self.assertIn('href="/register"', guest_page)
         self.assertIn('href="/login"', guest_page)
+        hero_actions = guest_page.split('<div class="hero-actions">', 1)[1]
+        hero_actions = hero_actions.split("</div>", 1)[0]
+        self.assertIn(
+            '<a href="/login" role="button" class="secondary">Log in</a>',
+            hero_actions,
+        )
 
         client_page = self.client.get("/").get_data(as_text=True)
         staff_page = self.staff.get("/").get_data(as_text=True)

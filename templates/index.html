@@ -21,7 +21,7 @@
       <div class="hero-actions">
         {% if g.user is none %}
           <a href="{{ url_for('register') }}" role="button">Create an Account</a>
-          <a href="{{ url_for('login') }}" class="secondary">Log in</a>
+          <a href="{{ url_for('login') }}" role="button" class="secondary">Log in</a>
         {% elif g.user.role == "client" %}
           <a href="{{ url_for('book') }}" role="button">Book an Appointment</a>
           <a href="{{ url_for('appointment_history') }}" class="secondary">
