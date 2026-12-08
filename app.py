@@ -3,8 +3,20 @@ import re
 import sqlite3
 from datetime import date, datetime, time
 from decimal import Decimal, InvalidOperation
+from urllib.parse import unquote, urlparse
 
-from flask import Flask, abort, flash, redirect, render_template, request, url_for
+from flask import (
+    Flask,
+    abort,
+    flash,
+    g,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+from werkzeug.security import check_password_hash, generate_password_hash
 
 import db
 
@@ -151,12 +163,51 @@ APPOINTMENT_STATUS_ACTION_LABELS = {
 }
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = (
-    os.environ.get("FLASK_SECRET_KEY") or "bella-vista-development-secret-key"
-)
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev")
 os.makedirs(app.instance_path, exist_ok=True)
 app.config["DATABASE"] = os.path.join(app.instance_path, "salon.sqlite")
 db.init_app(app)
+
+
+@app.before_request
+def load_logged_in_user():
+    g.user = None
+    user_id = session.get("user_id")
+    if user_id is None:
+        return
+
+    user = (
+        db.get_db()
+        .execute(
+            "SELECT id, username, role FROM users WHERE id = ?",
+            (user_id,),
+        )
+        .fetchone()
+    )
+    if user is None:
+        session.clear()
+        return
+
+    g.user = {
+        "id": user["id"],
+        "username": user["username"],
+        "role": user["role"],
+    }
+
+
+def is_safe_redirect_target(target):
+    if not target:
+        return False
+
+    decoded_target = unquote(target)
+    parsed_target = urlparse(target)
+    return (
+        decoded_target.startswith("/")
+        and not decoded_target.startswith("//")
+        and "\\" not in decoded_target
+        and not parsed_target.scheme
+        and not parsed_target.netloc
+    )
 
 
 def validate_service_form(form):
@@ -272,6 +323,86 @@ def appointment_for_view(row):
 @app.route("/")
 def home():
     return render_template("index.html")
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    form_data = {"username": ""}
+    error = None
+
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        form_data["username"] = username
+
+        if not username:
+            error = "Username is required."
+        elif len(password) < 8:
+            error = "Password must be at least 8 characters."
+        else:
+            database = db.get_db()
+            password_hash = generate_password_hash(password)
+            try:
+                database.execute(
+                    """
+                    INSERT INTO users (username, password_hash, role)
+                    VALUES (?, ?, 'client')
+                    """,
+                    (username, password_hash),
+                )
+                database.commit()
+            except sqlite3.IntegrityError:
+                database.rollback()
+                error = "That username is taken."
+            else:
+                flash("Your account has been created. Please log in.", "success")
+                return redirect(url_for("login"))
+
+    return (
+        render_template("register.html", form_data=form_data, error=error),
+        400 if error else 200,
+    )
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    form_data = {"username": ""}
+    error = None
+
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        form_data["username"] = username
+        user = (
+            db.get_db()
+            .execute(
+                """
+                SELECT id, username, password_hash, role
+                FROM users
+                WHERE username = ?
+                """,
+                (username,),
+            )
+            .fetchone()
+        )
+
+        if user is None or not check_password_hash(user["password_hash"], password):
+            error = "Invalid username or password."
+        else:
+            session.clear()
+            session["user_id"] = user["id"]
+            next_url = request.args.get("next", "")
+            if is_safe_redirect_target(next_url):
+                return redirect(next_url)
+            return redirect(url_for("home"))
+
+    return render_template("login.html", form_data=form_data, error=error)
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return redirect(url_for("home"))
 
 
 @app.route("/services")

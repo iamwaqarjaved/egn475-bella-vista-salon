@@ -93,10 +93,10 @@ GitHub: https://github.com/iamwaqarjaved/egn475-bella-vista-salon
 
 ## Local Flask Configuration
 
-Set `FLASK_SECRET_KEY` to a private random value when running the application
-outside local coursework development. If it is not set, the app uses a clearly
-development-only fallback key so Flask flash messages work locally. Do not use
-the fallback key in a deployed environment.
+The app reads `SECRET_KEY` from the environment and falls back to `dev` for
+local development. The fallback is not a deployment secret. Configure a
+private random key in the deployment environment; this project does not provide
+or manage a production secret.
 
 ## Authentication Database Setup
 
