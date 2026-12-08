@@ -98,6 +98,50 @@ outside local coursework development. If it is not set, the app uses a clearly
 development-only fallback key so Flask flash messages work locally. Do not use
 the fallback key in a deployed environment.
 
+## Authentication Database Setup
+
+Bella Vista supports two account roles: `client` and `staff`. The public
+registration flow will create client accounts only. Staff accounts are
+provisioned separately from public registration.
+
+Set `STAFF_USERNAME` and `STAFF_PASSWORD` in the environment when initializing
+a new database. The password must contain at least eight characters; the
+initialization process hashes it before storing it.
+
+```sh
+export STAFF_USERNAME="your-staff-username"
+read -s STAFF_PASSWORD
+export STAFF_PASSWORD
+flask init-db
+unset STAFF_PASSWORD
+```
+
+For an already initialized database, use the safe, idempotent seed command
+instead of reinitializing:
+
+```sh
+export STAFF_USERNAME="your-staff-username"
+read -s STAFF_PASSWORD
+export STAFF_PASSWORD
+flask seed-staff
+unset STAFF_PASSWORD
+```
+
+If upgrading a database created with the earlier schema, run
+`flask migrate-auth-schema` to apply the strict `client`/`staff` role constraint
+before provisioning staff. The migration preserves user IDs and appointment
+rows, including appointments with no owner; it refuses to proceed if an
+unsupported existing role needs a deliberate resolution.
+
+**Warning:** `flask init-db` is destructive. It drops and recreates the users,
+services, and appointments tables, deleting existing application data. Use it
+only when creating a new disposable database. Use `flask migrate-auth-schema`
+and `flask seed-staff` for an existing initialized database.
+
+`FLASK_SECRET_KEY` is a separate setting from the staff credentials. Its
+development fallback is not a deployment secret; configure a private random
+value for any deployed application.
+
 ---
 
 **Author:** Waqar Javed  

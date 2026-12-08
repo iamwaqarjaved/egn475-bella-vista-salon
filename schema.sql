@@ -8,7 +8,7 @@ CREATE TABLE users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT NOT NULL UNIQUE CHECK (length(trim(username)) > 0),
     password_hash TEXT NOT NULL CHECK (length(password_hash) > 0),
-    role TEXT NOT NULL CHECK (role IN ('admin', 'staff', 'client'))
+    role TEXT NOT NULL CHECK (role IN ('client', 'staff'))
 );
 
 CREATE TABLE services (
