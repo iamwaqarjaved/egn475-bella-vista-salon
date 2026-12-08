@@ -29,6 +29,13 @@
         margin: 0;
       }
 
+      .nav-login {
+        width: auto;
+        margin: 0;
+        padding: 0.45rem 0.85rem;
+        white-space: nowrap;
+      }
+
       .nav-logout button {
         width: auto;
         margin: 0;
@@ -62,7 +69,13 @@
           <li><a href="{{ url_for('home') }}">Home</a></li>
           <li><a href="{{ url_for('services') }}">Services</a></li>
           {% if g.user is none %}
-            <li><a href="{{ url_for('login') }}">Log in</a></li>
+            <li>
+              <a
+                class="nav-login"
+                href="{{ url_for('login') }}"
+                role="button"
+              >Log in</a>
+            </li>
             <li><a href="{{ url_for('register') }}">Register</a></li>
           {% elif g.user.role == "client" %}
             <li><a href="{{ url_for('book') }}">Book an Appointment</a></li>
