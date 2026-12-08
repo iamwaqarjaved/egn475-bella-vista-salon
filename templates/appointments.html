@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 
-{% block title %}My Appointments | Bella Vista Salon{% endblock %}
+{% block title %}
+  {% if g.user.role == "staff" %}All Appointments{% else %}My Appointments{% endif %}
+  | Bella Vista Salon
+{% endblock %}
 
 {% block styles %}
   <link
@@ -15,34 +18,16 @@
 
 {% block content %}
   <header class="page-intro">
-    <h1>My Appointments</h1>
-    <p>View and track your salon bookings.</p>
+    {% if g.user.role == "staff" %}
+      <h1>All Appointments</h1>
+      <p>Review appointments for all clients, including historical records.</p>
+    {% else %}
+      <h1>My Appointments</h1>
+      <p>View and track your salon bookings.</p>
+    {% endif %}
   </header>
 
   <div class="appointments-content">
-    <section class="lookup-section" aria-labelledby="lookup-heading">
-      <h2 id="lookup-heading">Find My Appointments</h2>
-      <form
-        class="lookup-form"
-        action="{{ url_for('appointment_history') }}"
-        method="get"
-      >
-        <label for="contact">Email Address or Phone Number</label>
-        <input
-          type="text"
-          id="contact"
-          name="contact"
-          value="{{ contact_query }}"
-          placeholder="Enter email or phone"
-          aria-describedby="lookup-note"
-        >
-        <button type="submit">Find My Appointments</button>
-        <small class="lookup-note" id="lookup-note">
-          Enter the contact information used when booking.
-        </small>
-      </form>
-    </section>
-
     {% include "_appointment_status_guide.html" %}
 
     {% if appointments %}
@@ -86,17 +71,14 @@
       </section>
     {% else %}
       <section class="empty-state" aria-labelledby="empty-heading">
-        <h2 id="empty-heading">
-          {% if contact_query %}No Appointments Found{% else %}Find Your Appointments{% endif %}
-        </h2>
-        <p>
-          {% if contact_query %}
-            No appointments matched that contact information. Check it and try again.
-          {% else %}
-            Enter the email address or phone number used when booking to find your appointments.
-          {% endif %}
-        </p>
-        <a href="{{ url_for('book') }}" role="button">Book Another Appointment</a>
+        <h2 id="empty-heading">No Appointments Found</h2>
+        {% if g.user.role == "staff" %}
+          <p>There are no appointments to display.</p>
+          <a href="{{ url_for('staff_calendar') }}" role="button">View Staff Calendar</a>
+        {% else %}
+          <p>Your appointment requests will appear here.</p>
+          <a href="{{ url_for('book') }}" role="button">Book an Appointment</a>
+        {% endif %}
       </section>
     {% endif %}
   </div>

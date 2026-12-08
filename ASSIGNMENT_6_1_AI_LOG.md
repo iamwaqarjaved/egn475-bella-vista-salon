@@ -501,3 +501,174 @@ feat(auth): protect staff workflows by role
 - `.venv/bin/python -m unittest discover -s tests -v`: 125 tests passed.
 - Pylance syntax checks found no syntax errors in `app.py` or the changed Python test files; `git diff --check` passed.
 - The live database SHA-256 remained `e9c977013ffa497e6d591c03ff6384c66c47feee2ccda6d7262d7536f670af86`, matching the Stage 2 baseline. No init, migration, or staff-provisioning command was run against the live database.
+
+## Stage 4 — User prompt (verbatim)
+
+```text
+# EGN 475 — Week 6 Assignment 6.1
+
+# Stage 4: Enforce Client Appointment Ownership
+Repository: Bella Vista Salon
+Baseline commit: 1e4180d
+Roles: client and staff
+
+## Objective
+Implement appointment ownership using the authenticated user identity.
+
+The application must ensure that clients can see only their own appointments, while staff retain access to all appointments, including historical records with NULL user_id.
+
+Use the Stage 0 audit and completed Stages 1–3 as the baseline.
+
+## 1. Persist ownership when booking
+Inspect the existing appointment creation route and booking workflow.
+
+Requirements:
+
+- Every new appointment must store the authenticated client's ID in appointments.user_id.
+- Obtain the ID exclusively from g.user["id"].
+- Never trust a user_id supplied through the form, query string, or URL.
+- Use a parameterized SQL INSERT.
+- Preserve all existing booking validation.
+- Preserve appointment reference-number generation and display.
+- Preserve service selection, contact details, appointment date/time, requested appointment time messaging, and status defaults.
+- Do not change the appointment status-transition workflow.
+- Do not permit staff accounts to book appointments; Stage 3 already restricts booking to clients.
+
+## 2. Enforce appointment-history ownership
+Inspect the existing /appointments route and its SQL query.
+
+Implement role-dependent behavior:
+
+For clients:
+
+- Retrieve only rows where appointments.user_id = g.user["id"].
+- Use a parameterized query.
+- Never accept a user ID from request parameters.
+- A client must not be able to view another client's appointments by manipulating a URL or query string.
+For staff:
+
+- Retrieve all appointments.
+- Include appointments whose user_id is NULL.
+- Preserve access to historical records that existed before authentication was introduced.
+Staff may see all appointments; clients must see only their own.
+
+## 3. Remove contact-based history lookup
+The existing history workflow uses a contact query parameter to find appointments.
+
+Replace that mechanism with authenticated ownership.
+
+Requirements:
+
+- Remove the contact-based appointment lookup from the history route.
+- Remove the corresponding search form from appointments.html.
+- Remove obsolete contact lookup variables and logic.
+- After a successful booking, redirect to the authenticated appointment-history page without a contact parameter.
+- Keep appointment contact details in the database because staff still need them for communication.
+- Do not delete or modify historical contact data.
+
+## 4. Preserve historical records
+The existing live database contains eight appointments with user_id NULL.
+
+Requirements:
+
+- Do not assign any existing appointment to an account.
+- Do not infer ownership from email, phone, customer name, or other contact fields.
+- Keep user_id nullable.
+- Do not modify the users or appointments schema unnecessarily.
+- Do not run a database migration or initialization command against the live database.
+- Staff must continue to see the unowned historical appointments.
+
+## 5. Tests
+Add or update isolated tests using temporary databases.
+
+Required tests:
+
+1. A new authenticated client booking stores that client's user_id.
+2. Submitted user_id values cannot override the authenticated user ID.
+3. Client A sees their own appointments.
+4. Client A cannot see Client B's appointments.
+5. Client B sees their own appointments.
+6. Staff can see appointments belonging to Client A.
+7. Staff can see appointments belonging to Client B.
+8. Staff can see historical appointments with user_id NULL.
+9. Clients cannot see historical appointments with user_id NULL.
+10. The contact-based history lookup no longer works as an ownership mechanism.
+11. Booking redirects to the authenticated appointment-history page.
+12. Existing appointment reference numbers remain correct.
+13. Existing appointment status transitions and stale-update checks still work.
+14. Staff calendar continues to display all relevant appointments.
+15. Existing booking validation remains intact.
+16. Unauthorized users cannot create appointments through an unprotected route.
+Test cross-client isolation explicitly. Do not merely test that the history page loads successfully.
+
+## 6. AI log and design review
+Update ASSIGNMENT_6_1_AI_LOG.md.
+
+Record:
+
+- The exact Stage 4 prompt.
+- The code Copilot generated.
+- What was retained, changed, or rejected.
+- The reasoning behind actual design decisions.
+- Any genuine Copilot suggestion that was changed or rejected, if one occurs.
+A useful design question to assess is whether any compatibility fallback to contact-based history lookup should remain. Do not retain such a fallback if it allows clients to access records without ownership verification.
+
+Do not claim that a suggestion was rejected unless Copilot actually made that suggestion and the implementation was changed accordingly.
+
+Preserve all existing Stage 1, Stage 2, and Stage 3 AI log entries.
+
+## 7. Restrictions
+
+- Do not modify instance/salon.sqlite.
+- Do not run flask init-db.
+- Do not run flask migrate-auth-schema.
+- Do not run staff provisioning against the live database.
+- Do not assign ownership to historical appointments.
+- Do not change service administration behavior.
+- Do not change appointment status-transition logic.
+- Do not modify the users table.
+- Do not commit real credentials or secret keys.
+- Do not push.
+
+## 8. Completion report
+Before committing, report:
+
+1. All changed files.
+2. The exact appointment INSERT and ownership query behavior.
+3. How client-to-client data isolation is enforced.
+4. How staff access to historical unowned records is preserved.
+5. How the contact lookup was removed.
+6. Actual targeted and full test results.
+7. Confirmation that the live database was not modified.
+8. AI log changes.
+9. Git diff summary.
+10. Outstanding issues.
+Commit only when targeted and full tests pass and the changes are limited to Stage 4.
+
+Commit message:
+
+feat(appointments): enforce client appointment ownership
+```
+
+## Stage 4 — Implementation record
+
+### Code generated
+
+- Booking now inserts `appointments.user_id` from `g.user["id"]` using a parameterized value; submitted user IDs are not read by the route.
+- Appointment history applies a parameterized `a.user_id = ?` filter for non-staff users. Staff history has no ownership filter, so it includes client-owned rows and historical rows with NULL user IDs.
+- Removed contact-based history selection, its template form and lookup variables, and the contact-bearing post-booking redirect. The contact fields remain in appointment storage and in staff calendar data.
+- Added isolated cross-client, unowned-history, forged-user-ID, unauthorized-booking, staff-history, and staff-calendar tests; adjusted existing status/history tests to use owned test rows.
+
+### Retained, changed, and rejected
+
+- **Retained:** Existing booking validation, service selection, requested-time messaging, contact data storage, reference generation/display, status defaults, and appointment status-transition logic. The nullable ownership schema and historical rows were left untouched.
+- **Changed:** History is selected by the authenticated user rather than email or phone. Staff history omits the ownership condition; client requests always use the authenticated ID, never a request parameter. The `contact` query parameter has no effect, and no contact-based compatibility fallback remains because it would bypass ownership.
+- **Design decision:** Contact lookup is not retained as a fallback. Staff communication contact data remains stored and available through the existing staff calendar. A shared history query uses a fixed SQL fragment selected by the authenticated role and a parameterized client ID; no user-controlled SQL or ownership value is used.
+- **Copilot suggestions:** No separate implementation suggestion was changed or rejected.
+
+### Validation record
+
+- `.venv/bin/python -m unittest discover -s tests -p 'test_appointment_*.py' -v`: 47 tests passed.
+- `.venv/bin/python -m unittest discover -s tests -v`: 129 tests passed.
+- Pylance found no syntax errors in `app.py` or the two changed appointment test modules; `git diff --check` passed.
+- The live database SHA-256 remained `e9c977013ffa497e6d591c03ff6384c66c47feee2ccda6d7262d7536f670af86`, matching the Stage 3 baseline. No init, migration, or provisioning command was run against it.

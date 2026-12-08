@@ -28,9 +28,20 @@ class AppointmentPersistenceTests(unittest.TestCase):
         self.test_database = Path(self.temp_directory.name) / "salon.sqlite"
         shutil.copy2(DATABASE_PATH, self.test_database)
         app.config.update(DATABASE=str(self.test_database), TESTING=True)
-        self.client = self.create_authenticated_client("client")
-        self.staff_client = self.create_authenticated_client("staff")
-        self.test_user_count = 2
+        self.client, self.client_user_id = self.create_authenticated_client(
+            "client-a",
+            "client",
+        )
+        self.client_b, self.client_b_user_id = self.create_authenticated_client(
+            "client-b",
+            "client",
+        )
+        self.staff_client, self.staff_user_id = self.create_authenticated_client(
+            "staff",
+            "staff",
+        )
+        self.guest = app.test_client()
+        self.test_user_count = 3
         self.appointment_date = (date.today() + timedelta(days=7)).isoformat()
 
     def tearDown(self):
@@ -40,8 +51,8 @@ class AppointmentPersistenceTests(unittest.TestCase):
         )
         self.temp_directory.cleanup()
 
-    def create_authenticated_client(self, role):
-        username = f"stage-three-{role}"
+    def create_authenticated_client(self, username, role):
+        username = f"stage-four-{username}"
         with sqlite3.connect(self.test_database) as database:
             cursor = database.execute(
                 """
@@ -56,7 +67,7 @@ class AppointmentPersistenceTests(unittest.TestCase):
         client = app.test_client()
         with client.session_transaction() as session:
             session["user_id"] = user_id
-        return client
+        return client, user_id
 
     @staticmethod
     def database_snapshot(path):
@@ -93,7 +104,7 @@ class AppointmentPersistenceTests(unittest.TestCase):
                 "SELECT COUNT(*) FROM appointments"
             ).fetchone()[0]
 
-    def post_booking(self, **overrides):
+    def post_booking(self, client=None, **overrides):
         form_data = {
             "service_id": "7",
             "appointment_date": self.appointment_date,
@@ -103,7 +114,38 @@ class AppointmentPersistenceTests(unittest.TestCase):
             "client_phone": "202-555-0142",
         }
         form_data.update(overrides)
-        return self.client.post("/book/review", data=form_data)
+        return (client or self.client).post("/book/review", data=form_data)
+
+    def insert_appointment(
+        self,
+        user_id,
+        client_name,
+        client_email,
+        appointment_date=None,
+        appointment_time="11:00",
+    ):
+        appointment_date = appointment_date or (
+            date.today() + timedelta(days=14)
+        ).isoformat()
+        with self.connect_test_database() as database:
+            cursor = database.execute(
+                """
+                INSERT INTO appointments (
+                    user_id, service_id, client_name, client_email,
+                    date, time, status
+                )
+                VALUES (?, 1, ?, ?, ?, ?, 'Pending')
+                """,
+                (
+                    user_id,
+                    client_name,
+                    client_email,
+                    appointment_date,
+                    appointment_time,
+                ),
+            )
+            database.commit()
+            return cursor.lastrowid
 
     def assert_rejected(self, expected_error, **overrides):
         original_count = self.appointment_count()
@@ -171,14 +213,11 @@ class AppointmentPersistenceTests(unittest.TestCase):
             review.data,
         )
 
-    def test_valid_submission_persists_without_creating_a_user(self):
+    def test_valid_submission_stores_authenticated_owner_without_creating_user(self):
         response = self.post_booking()
 
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(
-            response.headers["Location"],
-            "/appointments?contact=taylor.guest@example.com",
-        )
+        self.assertEqual(response.headers["Location"], "/appointments")
         with self.connect_test_database() as database:
             appointment = database.execute(
                 """
@@ -192,7 +231,7 @@ class AppointmentPersistenceTests(unittest.TestCase):
             self.assertEqual(
                 tuple(appointment),
                 (
-                    None,
+                    self.client_user_id,
                     7,
                     "Taylor Guest",
                     "taylor.guest@example.com",
@@ -229,48 +268,150 @@ class AppointmentPersistenceTests(unittest.TestCase):
         )
         self.assertIn("9:30 AM", page)
 
-    def test_customer_history_without_contact_shows_lookup_prompt(self):
+    def test_client_history_without_owned_appointments_shows_empty_state(self):
         response = self.client.get("/appointments")
         page = response.get_data(as_text=True)
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn(
-            "Enter the email address or phone number used when booking",
-            page,
-        )
+        self.assertIn("Your appointment requests will appear here.", page)
         self.assertNotIn('aria-label="Appointment results"', page)
+        self.assertNotIn('name="contact"', page)
 
-    def test_customer_history_with_empty_contact_shows_lookup_prompt(self):
-        response = self.client.get("/appointments?contact=")
+    def test_client_history_shows_only_appointments_owned_by_that_client(self):
+        client_a_appointment = self.insert_appointment(
+            self.client_user_id,
+            "Client A",
+            "client-a@example.com",
+        )
+        client_b_appointment = self.insert_appointment(
+            self.client_b_user_id,
+            "Client B",
+            "client-b@example.com",
+        )
+        historical_appointment = self.insert_appointment(
+            None,
+            "Legacy Client",
+            "legacy@example.com",
+        )
+
+        response = self.client.get("/appointments")
         page = response.get_data(as_text=True)
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn(
-            "Enter the email address or phone number used when booking",
-            page,
+        self.assertIn(f"<td>#{client_a_appointment}</td>", page)
+        self.assertNotIn(f"<td>#{client_b_appointment}</td>", page)
+        self.assertNotIn(f"<td>#{historical_appointment}</td>", page)
+
+    def test_client_b_sees_their_own_appointment(self):
+        client_b_appointment = self.insert_appointment(
+            self.client_b_user_id,
+            "Client B",
+            "client-b@example.com",
         )
-        self.assertNotIn('aria-label="Appointment results"', page)
 
-    def test_unrelated_contact_does_not_return_another_customers_appointment(self):
-        self.post_booking()
-
-        response = self.client.get("/appointments?contact=other@example.com")
+        response = self.client_b.get("/appointments")
         page = response.get_data(as_text=True)
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn("No appointments matched that contact information.", page)
-        self.assertNotIn('aria-label="Appointment results"', page)
+        self.assertIn(f"<td>#{client_b_appointment}</td>", page)
+        self.assertNotIn("Client A", page)
 
-    def test_customer_history_matches_normalized_phone_numbers(self):
-        response = self.post_booking(
-            client_email="",
-            client_phone="(202) 555-0142",
+    def test_staff_history_includes_both_clients_and_unowned_appointments(self):
+        client_a_appointment = self.insert_appointment(
+            self.client_user_id,
+            "Client A",
+            "client-a@example.com",
         )
-        self.assertEqual(response.status_code, 302)
+        client_b_appointment = self.insert_appointment(
+            self.client_b_user_id,
+            "Client B",
+            "client-b@example.com",
+        )
+        historical_appointment = self.insert_appointment(
+            None,
+            "Legacy Client",
+            "legacy@example.com",
+        )
 
-        history = self.client.get("/appointments?contact=2025550142")
+        history = self.staff_client.get("/appointments")
+        page = history.get_data(as_text=True)
+
         self.assertEqual(history.status_code, 200)
-        self.assertIn(b"Premium Hair Treatment", history.data)
+        self.assertIn("All Appointments", page)
+        self.assertIn(f"<td>#{client_a_appointment}</td>", page)
+        self.assertIn(f"<td>#{client_b_appointment}</td>", page)
+        self.assertIn(f"<td>#{historical_appointment}</td>", page)
+
+    def test_contact_query_cannot_retrieve_another_clients_appointments(self):
+        client_a_appointment = self.insert_appointment(
+            self.client_user_id,
+            "Client A",
+            "client-a@example.com",
+        )
+        client_b_appointment = self.insert_appointment(
+            self.client_b_user_id,
+            "Client B",
+            "client-b@example.com",
+        )
+
+        response = self.client.get(
+            "/appointments?contact=client-b@example.com"
+        )
+        page = response.get_data(as_text=True)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(f"<td>#{client_a_appointment}</td>", page)
+        self.assertNotIn(f"<td>#{client_b_appointment}</td>", page)
+
+    def test_submitted_user_id_cannot_override_authenticated_owner(self):
+        response = self.post_booking(user_id=self.client_b_user_id)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/appointments")
+
+        query_response = self.client.post(
+            f"/book/review?user_id={self.client_b_user_id}",
+            data={
+                "service_id": "7",
+                "appointment_date": (
+                    date.today() + timedelta(days=8)
+                ).isoformat(),
+                "appointment_time": "10:30",
+                "client_name": "Query String Attempt",
+                "client_email": "query-attempt@example.com",
+                "client_phone": "202-555-0143",
+            },
+        )
+        self.assertEqual(query_response.status_code, 302)
+        self.assertEqual(query_response.headers["Location"], "/appointments")
+
+        with self.connect_test_database() as database:
+            appointments = database.execute(
+                """
+                SELECT user_id
+                FROM appointments
+                WHERE client_email IN (?, ?)
+                ORDER BY client_email
+                """,
+                (
+                    "query-attempt@example.com",
+                    "taylor.guest@example.com",
+                ),
+            ).fetchall()
+        self.assertEqual(
+            tuple(appointment["user_id"] for appointment in appointments),
+            (self.client_user_id, self.client_user_id),
+        )
+
+    def test_guest_and_staff_cannot_create_appointments(self):
+        original_count = self.appointment_count()
+
+        guest_response = self.post_booking(client=self.guest)
+        staff_response = self.post_booking(client=self.staff_client)
+
+        self.assertEqual(guest_response.status_code, 302)
+        self.assertEqual(staff_response.status_code, 403)
+        self.assertEqual(self.appointment_count(), original_count)
 
     def test_new_appointment_is_visible_in_staff_calendar(self):
         self.post_booking()
@@ -282,6 +423,37 @@ class AppointmentPersistenceTests(unittest.TestCase):
         self.assertIn("taylor.guest@example.com", page)
         self.assertIn("Premium Hair Treatment", page)
         self.assertIn("9:30 AM", page)
+
+    def test_staff_calendar_includes_owned_and_historical_appointments(self):
+        calendar_date = (date.today() + timedelta(days=14)).isoformat()
+        self.insert_appointment(
+            self.client_user_id,
+            "Client A",
+            "client-a@example.com",
+            calendar_date,
+        )
+        self.insert_appointment(
+            self.client_b_user_id,
+            "Client B",
+            "client-b@example.com",
+            calendar_date,
+            "12:00",
+        )
+        self.insert_appointment(
+            None,
+            "Legacy Client",
+            "legacy@example.com",
+            calendar_date,
+            "13:00",
+        )
+
+        response = self.staff_client.get(f"/calendar?date={calendar_date}")
+        page = response.get_data(as_text=True)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Client A", page)
+        self.assertIn("Client B", page)
+        self.assertIn("Legacy Client", page)
 
     def test_success_flash_is_shown_once_and_refresh_does_not_duplicate(self):
         response = self.post_booking()

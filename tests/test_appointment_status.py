@@ -25,8 +25,10 @@ class AppointmentStatusTests(unittest.TestCase):
         self.test_database = Path(self.temp_directory.name) / "salon.sqlite"
         shutil.copy2(DATABASE_PATH, self.test_database)
         app.config.update(DATABASE=str(self.test_database), TESTING=True)
-        self.client = self.create_authenticated_client("staff")
-        self.customer_client = self.create_authenticated_client("client")
+        self.client, _ = self.create_authenticated_client("staff")
+        self.customer_client, self.customer_user_id = (
+            self.create_authenticated_client("client")
+        )
 
     def tearDown(self):
         app.config.update(
@@ -51,7 +53,7 @@ class AppointmentStatusTests(unittest.TestCase):
         client = app.test_client()
         with client.session_transaction() as session:
             session["user_id"] = user_id
-        return client
+        return client, user_id
 
     @staticmethod
     def database_snapshot(path):
@@ -134,14 +136,16 @@ class AppointmentStatusTests(unittest.TestCase):
     def test_customer_and_staff_pages_show_the_status_guide(self):
         with self.connect_test_database() as database:
             database.execute(
-                "UPDATE appointments SET client_email = ? WHERE id = ?",
-                ("guide.customer@example.com", 1),
+                """
+                UPDATE appointments
+                SET user_id = ?, client_email = ?
+                WHERE id = ?
+                """,
+                (self.customer_user_id, "guide.customer@example.com", 1),
             )
             database.commit()
 
-        customer_history = self.customer_client.get(
-            "/appointments?contact=guide.customer@example.com"
-        )
+        customer_history = self.customer_client.get("/appointments")
         customer_page = customer_history.get_data(as_text=True)
         self.assertEqual(customer_history.status_code, 200)
         self.assert_status_guide(customer_page)
@@ -325,16 +329,14 @@ class AppointmentStatusTests(unittest.TestCase):
     def test_customer_history_shows_updated_status(self):
         with self.connect_test_database() as database:
             database.execute(
-                "UPDATE appointments SET client_email = ? WHERE id = ?",
-                ("sample.customer@example.com", 1),
+                "UPDATE appointments SET user_id = ? WHERE id = ?",
+                (self.customer_user_id, 1),
             )
             database.commit()
 
         self.post_status(1, "Confirmed", "Pending")
 
-        history = self.customer_client.get(
-            "/appointments?contact=sample.customer@example.com"
-        )
+        history = self.customer_client.get("/appointments")
         self.assertEqual(history.status_code, 200)
         self.assertIn(b"Confirmed", history.data)
         self.assertIn(b"class=\"status status-confirmed\"", history.data)

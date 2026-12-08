@@ -784,11 +784,12 @@ def booking_review():
     appointment_cursor = database.execute(
         """
         INSERT INTO appointments (
-            service_id, client_name, client_email, client_phone, date, time
+            user_id, service_id, client_name, client_email, client_phone, date, time
         )
-        VALUES (?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
         (
+            g.user["id"],
             service_id,
             form_data["client_name"].strip(),
             form_data["client_email"].strip() or None,
@@ -804,19 +805,20 @@ def booking_review():
         f"Appointment reference number: #{appointment_id}.",
         "success",
     )
-    contact = form_data["client_email"].strip() or form_data["client_phone"].strip()
-    return redirect(url_for("appointment_history", contact=contact))
+    return redirect(url_for("appointment_history"))
 
 
 @app.route("/appointments")
 @login_required
 def appointment_history():
-    contact_query = request.args.get("contact", "").strip()
-    normalized_phone = re.sub(r"\D", "", contact_query)
-    appointments = (
-        db.get_db()
-        .execute(
-            """
+    ownership_filter = ""
+    parameters = ()
+    if g.user["role"] != "staff":
+        ownership_filter = "WHERE a.user_id = ?"
+        parameters = (g.user["id"],)
+
+    appointments = db.get_db().execute(
+        f"""
             SELECT
                 a.id,
                 a.client_name,
@@ -829,47 +831,16 @@ def appointment_history():
                 s.duration_minutes
             FROM appointments AS a
             JOIN services AS s ON s.id = a.service_id
-            WHERE
-                ? != ''
-                AND (
-                    lower(COALESCE(a.client_email, '')) = lower(?)
-                    OR (
-                        ? != ''
-                        AND replace(
-                            replace(
-                                replace(
-                                    replace(
-                                        replace(
-                                            replace(COALESCE(a.client_phone, ''), ' ', ''),
-                                            '-', ''
-                                        ),
-                                        '(', ''
-                                    ),
-                                    ')', ''
-                                ),
-                                '+', ''
-                            ),
-                            '.', ''
-                        ) = ?
-                    )
-                )
+            {ownership_filter}
             ORDER BY a.date DESC, a.time DESC, a.id DESC
-            """,
-            (
-                contact_query,
-                contact_query,
-                normalized_phone,
-                normalized_phone,
-            ),
-        )
-        .fetchall()
-    )
+        """,
+        parameters,
+    ).fetchall()
     appointments = [appointment_for_view(row) for row in appointments]
 
     return render_template(
         "appointments.html",
         appointments=appointments,
-        contact_query=contact_query,
     )
 
 

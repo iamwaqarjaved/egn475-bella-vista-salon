@@ -7,27 +7,9 @@
   margin-inline: auto;
 }
 
-.lookup-section {
-  margin-bottom: 2rem;
-}
-
-.lookup-section h2,
 .results-section h2,
 .empty-state h2 {
   font-size: 1.35rem;
-}
-
-.lookup-form {
-  max-width: 38rem;
-}
-
-.lookup-form button {
-  margin-bottom: 0.5rem;
-}
-
-.lookup-note {
-  color: var(--pico-muted-color);
-  font-size: 0.9rem;
 }
 
 .table-scroll {
@@ -87,7 +69,6 @@
 }
 
 @media (max-width: 600px) {
-  .lookup-form button,
   .empty-state a[role="button"] {
     width: 100%;
   }
