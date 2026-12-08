@@ -115,6 +115,24 @@ class ErrorPageTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assert_shared_layout(response)
 
+    def test_professional_home_page_content_and_responsive_stylesheet(self):
+        guest_response = self.guest.get("/")
+        guest_page = guest_response.get_data(as_text=True)
+
+        self.assertEqual(guest_response.status_code, 200)
+        self.assertIn("Feel confident. Look your best.", guest_page)
+        self.assertIn("Services for every occasion", guest_page)
+        self.assertIn("css/home.css", guest_page)
+        self.assertIn('href="/register"', guest_page)
+        self.assertIn('href="/login"', guest_page)
+
+        client_page = self.client.get("/").get_data(as_text=True)
+        staff_page = self.staff.get("/").get_data(as_text=True)
+        self.assertIn('href="/book"', client_page)
+        self.assertIn('href="/appointments"', client_page)
+        self.assertIn('href="/calendar"', staff_page)
+        self.assertIn('href="/services/admin"', staff_page)
+
     def test_authenticated_workflows_render_with_shared_pico_layout(self):
         pages = (
             (self.client, "/book"),

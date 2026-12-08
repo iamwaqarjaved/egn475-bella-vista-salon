@@ -2,15 +2,124 @@
 
 {% block title %}Welcome | Bella Vista Salon{% endblock %}
 
+{% block styles %}
+  <link
+    rel="stylesheet"
+    href="{{ url_for('static', filename='css/home.css') }}"
+  >
+{% endblock %}
+
 {% block content %}
-  <h1>Bella Vista Salon</h1>
-  <p>Welcome to Bella Vista Salon. We look forward to helping you feel your best.</p>
-  <p><a href="{{ url_for('services') }}" role="button">Explore our services</a></p>
-  {% if g.user is none %}
-    <p>
-      <a href="{{ url_for('login') }}">Log in</a>
-      or
-      <a href="{{ url_for('register') }}">create a client account</a>.
-    </p>
-  {% endif %}
+  <section class="home-hero" aria-labelledby="home-heading">
+    <div class="hero-copy">
+      <p class="eyebrow">Welcome to Bella Vista</p>
+      <h1 id="home-heading">Feel confident. Look your best.</h1>
+      <p class="hero-description">
+        Thoughtful salon care, experienced professionals, and a relaxing
+        experience designed around you.
+      </p>
+      <div class="hero-actions">
+        {% if g.user is none %}
+          <a href="{{ url_for('register') }}" role="button">Create an Account</a>
+          <a href="{{ url_for('login') }}" class="secondary">Log in</a>
+        {% elif g.user.role == "client" %}
+          <a href="{{ url_for('book') }}" role="button">Book an Appointment</a>
+          <a href="{{ url_for('appointment_history') }}" class="secondary">
+            View My Appointments
+          </a>
+        {% elif g.user.role == "staff" %}
+          <a href="{{ url_for('staff_calendar') }}" role="button">Open Staff Calendar</a>
+          <a href="{{ url_for('services_admin') }}" class="secondary">
+            Manage Services
+          </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="hero-visual" aria-label="Salon experience">
+      <div class="hero-visual-main">
+        <span class="visual-monogram" aria-hidden="true">BV</span>
+        <div>
+          <span class="visual-kicker">Bella Vista</span>
+          <strong>Beauty &amp; Wellness</strong>
+        </div>
+      </div>
+      <div class="hero-visual-card">
+        <span>Personal care</span>
+        <strong>Made for you</strong>
+      </div>
+    </div>
+  </section>
+
+  <section class="home-trust" aria-label="Bella Vista highlights">
+    <article>
+      <span class="trust-number">01</span>
+      <div>
+        <h2>Expert care</h2>
+        <p>Professional service with attention to every detail.</p>
+      </div>
+    </article>
+    <article>
+      <span class="trust-number">02</span>
+      <div>
+        <h2>Easy booking</h2>
+        <p>Choose a service and request your preferred appointment time.</p>
+      </div>
+    </article>
+    <article>
+      <span class="trust-number">03</span>
+      <div>
+        <h2>Personal service</h2>
+        <p>A welcoming experience tailored to your needs.</p>
+      </div>
+    </article>
+  </section>
+
+  <section class="featured-section" aria-labelledby="featured-heading">
+    <header class="featured-heading">
+      <div>
+        <p class="eyebrow">Popular treatments</p>
+        <h2 id="featured-heading">Services for every occasion</h2>
+      </div>
+      <a href="{{ url_for('services') }}" class="text-link">
+        View all services
+        <span aria-hidden="true">&rarr;</span>
+      </a>
+    </header>
+
+    <div class="service-preview-grid">
+      <article class="service-preview">
+        <div class="service-preview-number">01</div>
+        <h3>Hair Services</h3>
+        <p>Haircuts, coloring, and styling for a polished, confident look.</p>
+        <a href="{{ url_for('services') }}">Explore hair services</a>
+      </article>
+      <article class="service-preview">
+        <div class="service-preview-number">02</div>
+        <h3>Nail Care</h3>
+        <p>Thoughtful manicures and pedicures for everyday polish and comfort.</p>
+        <a href="{{ url_for('services') }}">Explore nail care</a>
+      </article>
+      <article class="service-preview">
+        <div class="service-preview-number">03</div>
+        <h3>Skin Care</h3>
+        <p>Refreshing facials designed to help you look and feel revitalized.</p>
+        <a href="{{ url_for('services') }}">Explore skin care</a>
+      </article>
+    </div>
+  </section>
+
+  <section class="home-cta" aria-labelledby="cta-heading">
+    <div>
+      <p class="eyebrow">Your next visit</p>
+      <h2 id="cta-heading">Ready for a little time for yourself?</h2>
+    </div>
+    {% if g.user is none %}
+      <a href="{{ url_for('register') }}" role="button">Create an Account</a>
+    {% elif g.user.role == "client" %}
+      <a href="{{ url_for('book') }}" role="button">Book Now</a>
+    {% else %}
+      <a href="{{ url_for('staff_calendar') }}" role="button">Open Calendar</a>
+    {% endif %}
+  </section>
 {% endblock %}
