@@ -3,6 +3,7 @@ import re
 import sqlite3
 from datetime import date, datetime, time
 from decimal import Decimal, InvalidOperation
+from functools import wraps
 from urllib.parse import unquote, urlparse
 
 from flask import (
@@ -210,6 +211,43 @@ def is_safe_redirect_target(target):
     )
 
 
+def login_required(view):
+    @wraps(view)
+    def wrapped_view(*args, **kwargs):
+        if g.user is None:
+            return redirect(url_for("login", next=request.full_path))
+        return view(*args, **kwargs)
+
+    return wrapped_view
+
+
+def _role_required(role, view):
+    @wraps(view)
+    def wrapped_view(*args, **kwargs):
+        if g.user is None or g.user["role"] != role:
+            abort(403)
+        return view(*args, **kwargs)
+
+    return wrapped_view
+
+
+def staff_required(view):
+    return _role_required("staff", view)
+
+
+def client_required(view):
+    return _role_required("client", view)
+
+
+@app.errorhandler(403)
+def handle_forbidden(_error):
+    if request.endpoint in {"book", "booking_review"}:
+        message = "Appointment booking is available to client accounts."
+    else:
+        message = "You are not authorized to access the requested staff resource."
+    return render_template("403.html", message=message), 403
+
+
 def validate_service_form(form):
     errors = []
     name = form.get("name", "").strip()
@@ -400,6 +438,7 @@ def login():
 
 
 @app.route("/logout", methods=["POST"])
+@login_required
 def logout():
     session.clear()
     return redirect(url_for("home"))
@@ -423,6 +462,8 @@ def services():
 
 
 @app.route("/services/admin")
+@login_required
+@staff_required
 def services_admin():
     services = (
         db.get_db()
@@ -439,6 +480,8 @@ def services_admin():
 
 
 @app.route("/admin/services/new", methods=["GET", "POST"])
+@login_required
+@staff_required
 def create_service():
     if request.method == "GET":
         return render_template("service_new.html", form_data={}, errors=[])
@@ -490,6 +533,8 @@ def create_service():
 
 
 @app.route("/admin/services/<int:service_id>/edit", methods=["GET", "POST"])
+@login_required
+@staff_required
 def edit_service(service_id):
     database = db.get_db()
     service = database.execute(
@@ -564,6 +609,8 @@ def edit_service(service_id):
 
 
 @app.route("/admin/services/<int:service_id>/delete", methods=["POST"])
+@login_required
+@staff_required
 def delete_service(service_id):
     database = db.get_db()
     service = database.execute(
@@ -632,6 +679,8 @@ def service_detail(service_id):
 
 
 @app.route("/book")
+@login_required
+@client_required
 def book():
     database = db.get_db()
     services = database.execute(
@@ -669,6 +718,8 @@ def book():
 
 
 @app.route("/book/review", methods=["GET", "POST"])
+@login_required
+@client_required
 def booking_review():
     submitted_data = request.form if request.method == "POST" else request.args
     form_data = {
@@ -758,6 +809,7 @@ def booking_review():
 
 
 @app.route("/appointments")
+@login_required
 def appointment_history():
     contact_query = request.args.get("contact", "").strip()
     normalized_phone = re.sub(r"\D", "", contact_query)
@@ -822,6 +874,8 @@ def appointment_history():
 
 
 @app.route("/calendar")
+@login_required
+@staff_required
 def staff_calendar():
     selected_date = request.args.get("date", date.today().isoformat())
     try:
@@ -874,6 +928,8 @@ def staff_calendar():
     "/admin/appointments/<int:appointment_id>/status",
     methods=["POST"],
 )
+@login_required
+@staff_required
 def update_appointment_status(appointment_id):
     database = db.get_db()
     appointment = database.execute(

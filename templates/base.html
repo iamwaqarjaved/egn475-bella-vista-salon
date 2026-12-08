@@ -24,6 +24,16 @@
       body {
         background-color: #faf8f4;
       }
+
+      .nav-logout {
+        margin: 0;
+      }
+
+      .nav-logout button {
+        width: auto;
+        margin: 0;
+        padding-block: 0.4rem;
+      }
     </style>
     {% block styles %}{% endblock %}
   </head>
@@ -36,10 +46,27 @@
         <ul>
           <li><a href="{{ url_for('home') }}">Home</a></li>
           <li><a href="{{ url_for('services') }}">Services</a></li>
-          <li><a href="{{ url_for('appointment_history') }}">My Appointments</a></li>
-          <li><a href="{{ url_for('staff_calendar') }}">Staff Calendar</a></li>
-          <li><a href="{{ url_for('services_admin') }}">Services Admin</a></li>
-          <li><a href="{{ url_for('create_service') }}">New Service</a></li>
+          {% if g.user is none %}
+            <li><a href="{{ url_for('login') }}">Log in</a></li>
+            <li><a href="{{ url_for('register') }}">Register</a></li>
+          {% elif g.user.role == "client" %}
+            <li><a href="{{ url_for('book') }}">Book an Appointment</a></li>
+            <li><a href="{{ url_for('appointment_history') }}">My Appointments</a></li>
+            <li>
+              <form class="nav-logout" action="{{ url_for('logout') }}" method="post">
+                <button class="outline secondary" type="submit">Log out</button>
+              </form>
+            </li>
+          {% elif g.user.role == "staff" %}
+            <li><a href="{{ url_for('staff_calendar') }}">Staff Calendar</a></li>
+            <li><a href="{{ url_for('services_admin') }}">Services Admin</a></li>
+            <li><a href="{{ url_for('create_service') }}">New Service</a></li>
+            <li>
+              <form class="nav-logout" action="{{ url_for('logout') }}" method="post">
+                <button class="outline secondary" type="submit">Log out</button>
+              </form>
+            </li>
+          {% endif %}
         </ul>
       </nav>
     </header>

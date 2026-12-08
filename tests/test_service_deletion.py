@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from app import app
+from werkzeug.security import generate_password_hash
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,7 +23,7 @@ class ServiceDeletionTests(unittest.TestCase):
         self.test_database = Path(self.temp_directory.name) / "salon.sqlite"
         shutil.copy2(DATABASE_PATH, self.test_database)
         app.config.update(DATABASE=str(self.test_database), TESTING=True)
-        self.client = app.test_client()
+        self.client = self.create_authenticated_client("staff")
 
     def tearDown(self):
         app.config.update(
@@ -30,6 +31,24 @@ class ServiceDeletionTests(unittest.TestCase):
             TESTING=self.original_testing,
         )
         self.temp_directory.cleanup()
+
+    def create_authenticated_client(self, role):
+        username = f"stage-three-{role}"
+        with sqlite3.connect(self.test_database) as database:
+            cursor = database.execute(
+                """
+                INSERT INTO users (username, password_hash, role)
+                VALUES (?, ?, ?)
+                """,
+                (username, generate_password_hash("test-only-password"), role),
+            )
+            database.commit()
+            user_id = cursor.lastrowid
+
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session["user_id"] = user_id
+        return client
 
     @staticmethod
     def database_snapshot(path):
