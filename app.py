@@ -248,6 +248,11 @@ def handle_forbidden(_error):
     return render_template("403.html", message=message), 403
 
 
+@app.errorhandler(404)
+def handle_not_found(_error):
+    return render_template("404.html"), 404
+
+
 def validate_service_form(form):
     errors = []
     name = form.get("name", "").strip()

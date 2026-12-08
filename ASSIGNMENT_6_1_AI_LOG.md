@@ -672,3 +672,185 @@ feat(appointments): enforce client appointment ownership
 - `.venv/bin/python -m unittest discover -s tests -v`: 129 tests passed.
 - Pylance found no syntax errors in `app.py` or the two changed appointment test modules; `git diff --check` passed.
 - The live database SHA-256 remained `e9c977013ffa497e6d591c03ff6384c66c47feee2ccda6d7262d7536f670af86`, matching the Stage 3 baseline. No init, migration, or provisioning command was run against it.
+
+## Stage 5 — User prompt (verbatim)
+
+```text
+# EGN 475 — Week 6 Assignment 6.1
+
+# Stage 5: Custom 404, Pico CSS Consistency and Responsive Polish
+Repository: Bella Vista Salon
+Baseline commit: 5113352
+Roles: client and staff
+
+## Objective
+Complete the remaining interface and error-handling requirements for Assignment 6.1.
+
+Inspect the current implementation before making changes.
+
+## 1. Custom 404 page
+Implement a custom Flask 404 error handler.
+
+Requirements:
+
+- Use @app.errorhandler(404).
+- Render a dedicated 404 template.
+- Return HTTP status code 404 explicitly.
+- Extend the existing base.html.
+- Provide a helpful message and a link to return home.
+- Do not convert other HTTP error responses into 404.
+- Do not change the existing custom 403 handler.
+- Verify the page works for guests, clients, and staff.
+
+## 2. Pico CSS consistency
+Inspect base.html and all relevant templates.
+
+The application already includes Pico CSS v2 through jsDelivr.
+
+Requirements:
+
+- Preserve the existing Pico CSS integration.
+- Do not add a duplicate Pico CSS stylesheet.
+- Preserve the existing <main class="container"> wrapper.
+- Keep existing custom theme variables and styling.
+- Check login, registration, 403, appointment history, booking, staff calendar, services admin, and error pages.
+- Ensure forms, labels, buttons, tables, headings, and navigation remain readable and consistent.
+- Avoid unnecessary redesign or changes to the established Bella Vista Salon visual identity.
+
+## 3. Responsive behavior
+Inspect existing stylesheets for:
+
+- Horizontal page overflow.
+- Tables exceeding narrow viewport width.
+- Navigation wrapping or clipping.
+- Forms wider than the screen.
+- Buttons and links that are difficult to use on mobile.
+- Cards or content that overflow their containers.
+Make only necessary responsive corrections.
+
+Where tables require it, use an appropriate horizontally scrollable wrapper without changing the table's data or functionality.
+
+Do not invent or claim actual mobile screenshot testing. Report what was inspected programmatically and what requires manual browser verification.
+
+## 4. Actual implementation decision record
+Before implementing the 404 handler, consider at least two valid implementation approaches and explain the trade-offs.
+
+Use the approach that best fits the existing Flask architecture.
+
+Record the actual alternatives Copilot proposed, the selected approach, and why the alternative was not used.
+
+This must be a genuine design decision. Do not invent an alternative or claim a suggestion was rejected unless Copilot actually proposed it.
+
+Preserve the original AI log content and add the Stage 5 prompt and implementation record.
+
+## 5. Tests
+Add focused tests for:
+
+1. Unknown URL returns HTTP 404.
+2. Custom 404 content is rendered.
+3. The 404 response extends the shared application layout.
+4. Guest receives the custom 404.
+5. Client receives the custom 404.
+6. Staff receives the custom 404.
+7. Existing 403 response remains HTTP 403.
+8. Public routes remain accessible.
+9. Authenticated booking and appointment-history routes remain functional.
+10. Role-specific navigation remains correct.
+11. Existing appointment, service and authentication tests continue passing.
+Use isolated temporary databases where needed.
+
+## 6. Manual visual verification checklist
+Provide a checklist for manually inspecting these pages in a phone-sized browser viewport:
+
+- Home
+- Services
+- Registration
+- Login
+- Booking
+- Appointment review/confirmation
+- My Appointments
+- Staff Calendar
+- Services Administration
+- 403
+- 404
+Do not claim these manual checks were completed unless actual browser inspection occurred.
+
+## 7. Restrictions
+
+- Do not modify instance/salon.sqlite.
+- Do not run flask init-db.
+- Do not run flask migrate-auth-schema.
+- Do not run staff provisioning against the live database.
+- Do not modify appointment ownership logic.
+- Do not change appointment status-transition behavior.
+- Do not weaken any route authorization.
+- Do not commit secrets or credentials.
+- Do not push.
+
+## 8. Completion report
+Before committing, report:
+
+1. All changed files.
+2. 404 implementation and actual HTTP response.
+3. Confirmation that 403 behavior is unchanged.
+4. Pico CSS integration and responsive changes.
+5. Actual test results.
+6. Manual checks still requiring screenshots.
+7. AI log updates, including the genuine design alternative if produced.
+8. Live database integrity confirmation.
+9. Git diff summary.
+10. Remaining issues.
+Commit only after targeted and full tests pass and changes are limited to Stage 5.
+
+Commit message:
+
+feat(ui): add custom 404 and responsive polish
+```
+
+## Stage 5 — Implementation record
+
+### 404 implementation alternatives considered
+
+Copilot evaluated two valid approaches:
+
+1. A dedicated `@app.errorhandler(404)` that renders a 404 template and returns status 404 explicitly.
+2. A generic `HTTPException` handler that checks the exception code, renders the custom page only for 404, and passes all other HTTP exceptions through with their original status.
+
+The dedicated 404 handler was selected because it matches the existing dedicated 403 handler, directly satisfies the required Flask architecture, and affects only 404 responses. The generic handler was not used because it broadens error handling unnecessarily and creates more opportunity to alter the existing 400, 403, or 405 behavior.
+
+### Code generated
+
+- Added the dedicated error handler and a `base.html`-extending 404 template with a helpful message and home link.
+- Added isolated error-page tests covering all three user states, shared layout/Pico inclusion, access behavior, and preservation of non-404 status codes.
+- Moved the existing mobile navigation wrapping rules from the services-admin stylesheet into the shared base styles so the same responsive navigation applies across pages.
+
+### Retained, changed, and rejected
+
+- **Retained:** The existing Pico CSS v2 CDN include, the single shared `main.container`, custom theme variables, established salon styling, and custom 403 handler. No duplicate Pico stylesheet was added.
+- **Changed:** At phone widths, the shared navigation wraps rather than relying on a page-specific services-admin stylesheet. Existing appointment, calendar, and administration tables remain inside horizontally scrollable wrappers; existing form/card responsive rules were inspected and retained.
+- **Rejected:** No compatibility or generic exception-handler code was implemented. The generic `HTTPException` approach above was evaluated but not selected for the narrower 404-specific approach. No unrelated code suggestion was changed.
+
+### Responsive inspection and manual verification
+
+Programmatic inspection covered the rendered page layouts and Pico stylesheet count, the shared container, responsive CSS rules, form and card widths, and horizontally scrollable appointment/calendar/administration tables. No phone-sized browser screenshot or manual browser inspection was performed.
+
+Manual phone-viewport checklist still to complete:
+
+- [ ] Home
+- [ ] Services
+- [ ] Registration
+- [ ] Login
+- [ ] Booking
+- [ ] Appointment review/confirmation
+- [ ] My Appointments
+- [ ] Staff Calendar
+- [ ] Services Administration
+- [ ] 403
+- [ ] 404
+
+### Validation record
+
+- `.venv/bin/python -m unittest discover -s tests -p 'test_error_pages.py' -v`: 8 tests passed.
+- `.venv/bin/python -m unittest discover -s tests -v`: 137 tests passed.
+- Pylance found no syntax errors in `app.py` or `tests/test_error_pages.py`; responsive and page-layout checks ran as part of the test suite.
+- `git diff --check` passed. The live database SHA-256 remained `e9c977013ffa497e6d591c03ff6384c66c47feee2ccda6d7262d7536f670af86`, matching the Stage 4 baseline. No init, migration, or provisioning command was run.

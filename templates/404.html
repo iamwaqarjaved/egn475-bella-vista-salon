@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}Page Not Found | Bella Vista Salon{% endblock %}
+
+{% block content %}
+  <section class="error-page" aria-labelledby="not-found-heading">
+    <h1 id="not-found-heading">Page Not Found</h1>
+    <p>We couldn't find the page you requested. It may have moved or no longer exists.</p>
+    <a href="{{ url_for('home') }}" role="button">Return to Home</a>
+  </section>
+{% endblock %}
