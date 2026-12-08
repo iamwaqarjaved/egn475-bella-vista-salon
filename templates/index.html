@@ -24,7 +24,7 @@
           <a href="{{ url_for('login') }}" role="button" class="secondary">Log in</a>
         {% elif g.user.role == "client" %}
           <a href="{{ url_for('book') }}" role="button">Book an Appointment</a>
-          <a href="{{ url_for('appointment_history') }}" class="secondary">
+          <a href="{{ url_for('appointment_history') }}" role="button" class="secondary">
             View My Appointments
           </a>
         {% elif g.user.role == "staff" %}

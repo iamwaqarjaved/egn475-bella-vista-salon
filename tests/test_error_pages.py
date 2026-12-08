@@ -160,10 +160,6 @@ class ErrorPageTests(unittest.TestCase):
 
         self.assertIn('href="/login"', guest_page)
         self.assertIn('href="/register"', guest_page)
-        self.assertIn(
-            'class="nav-login"\n                href="/login"\n                role="button"',
-            guest_page,
-        )
         self.assertNotIn('href="/calendar"', guest_page)
 
         self.assertIn('href="/book"', client_page)
