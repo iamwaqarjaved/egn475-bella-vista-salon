@@ -69,6 +69,7 @@ class AuthenticationTests(unittest.TestCase):
         self.assertIn(b'href="/login"', registration_page.data)
         self.assertEqual(login_page.status_code, 200)
         self.assertIn(b"Log In", login_page.data)
+        self.assertIn(b'action="/login"', login_page.data)
         self.assertIn(b'href="/register"', login_page.data)
         self.assertIn(b'href="/login"', home_page.data)
         self.assertIn(b'href="/register"', home_page.data)
@@ -154,6 +155,9 @@ class AuthenticationTests(unittest.TestCase):
 
     def test_successful_login_sets_only_authenticated_user_id(self):
         user_id, _ = self.create_user()
+        login_page = self.client.get("/login")
+        self.assertEqual(login_page.status_code, 200)
+        self.assertIn(b'action="/login"', login_page.data)
 
         response = self.client.post(
             "/login",
@@ -208,6 +212,12 @@ class AuthenticationTests(unittest.TestCase):
             data={"username": "client-user", "password": "test-password-123"},
         )
         self.assertEqual(external.headers["Location"], "/")
+
+        protocol_relative = self.client.post(
+            "/login?next=//example.com",
+            data={"username": "client-user", "password": "test-password-123"},
+        )
+        self.assertEqual(protocol_relative.headers["Location"], "/")
 
         local = self.client.post(
             "/login?next=%2Fservices",

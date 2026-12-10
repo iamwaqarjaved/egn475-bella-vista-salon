@@ -1,6 +1,7 @@
 import sqlite3
 import tempfile
 import unittest
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -72,26 +73,48 @@ class AuthorizationTests(unittest.TestCase):
         return client
 
     def test_guest_staff_calendar_redirect_preserves_safe_destination(self):
-        response = self.guest.get("/calendar?date=2026-11-25")
+        response = self.guest.get("/calendar?date=2030-01-02")
 
         self.assertEqual(response.status_code, 302)
-        login_url = urlsplit(response.headers["Location"])
+        login_location = response.headers["Location"]
+        login_url = urlsplit(login_location)
         self.assertEqual(login_url.path, "/login")
         next_destination = parse_qs(login_url.query)["next"][0]
-        self.assertEqual(next_destination, "/calendar?date=2026-11-25")
+        protected_url = "/calendar?date=2030-01-02"
+        self.assertEqual(next_destination, protected_url)
+
+        login_page = self.guest.get(login_location)
+        self.assertEqual(login_page.status_code, 200)
+
+        class LoginFormParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.actions = []
+
+            def handle_starttag(self, tag, attrs):
+                if tag == "form":
+                    action = dict(attrs).get("action")
+                    if action:
+                        self.actions.append(action)
+
+        parser = LoginFormParser()
+        parser.feed(login_page.get_data(as_text=True))
+        self.assertEqual(len(parser.actions), 1)
+        form_action = parser.actions[0]
+        self.assertEqual(
+            parse_qs(urlsplit(form_action).query)["next"][0],
+            protected_url,
+        )
 
         login_response = self.guest.post(
-            response.headers["Location"],
+            form_action,
             data={
                 "username": "stage-three-staff",
                 "password": self.password,
             },
         )
         self.assertEqual(login_response.status_code, 302)
-        self.assertEqual(
-            login_response.headers["Location"],
-            "/calendar?date=2026-11-25",
-        )
+        self.assertEqual(login_response.headers["Location"], protected_url)
 
     def test_authenticated_client_gets_custom_403_for_staff_calendar(self):
         response = self.client.get("/calendar")

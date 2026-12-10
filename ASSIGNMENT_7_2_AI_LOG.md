@@ -183,3 +183,101 @@ The boundary is not a business price cap: it is the largest integer representabl
 - `templates/services_admin.html`
 - `templates/review_confirm.html`
 - `ASSIGNMENT_7_2_AI_LOG.md`
+
+## Fix #3 — BBA-07: Login form loses the protected destination
+
+### Prompt (verbatim)
+
+```text
+You are implementing **Fix #3 for EGN 475 Week 7 Assignment 7.2 — Bella Vista Salon**.
+
+**Bug:** BBA-07 — Login form loses the protected destination.
+
+**Verified reproduction:**
+
+1. A logged-out visitor requests `/calendar?date=2030-01-02`.
+2. The application redirects to `/login?next=...`.
+3. The rendered login form uses `/login` as its action and drops the `next` parameter.
+4. Successful staff authentication redirects to `/` instead of the originally requested calendar URL.
+
+**Previous fixes — do not undo or modify:**
+
+- BBA-01: `e051bb8` — require deployment session secret.
+- BBA-04: `62af2ba` and `b7ff303` — validate and accurately render maximum service prices.
+
+### Scope
+Fix BBA-07 only. Preserve existing authentication, authorization, and open-redirect protections.
+
+### Implementation requirements
+
+1. Inspect the current login route, login template, redirect validation logic, and related tests.
+2. Preserve the original `next` destination when rendering and submitting the login form.
+3. After successful authentication, redirect the user to the originally requested protected URL, including its query parameters.
+4. Preserve the existing safe-local-URL validation.
+5. Do not allow external destinations such as `https://example.com` or protocol-relative URLs such as `//example.com`.
+6. Do not weaken authentication or authorization checks.
+7. Do not change unrelated routes or templates.
+
+### Regression tests
+Add an end-to-end Flask test that:
+
+- Requests a protected staff URL while logged out.
+- Follows the redirect to the login page.
+- Extracts or otherwise follows the actual rendered login form action.
+- Submits valid staff credentials through that form action.
+- Asserts that the final redirect is the original protected URL, including its query string.
+Also verify:
+
+- A user who visits `/login` directly still logs in successfully.
+- An unsafe external `next` destination is rejected.
+- A client account cannot access staff-only pages after login.
+- Existing authentication and authorization tests continue to pass.
+Do not rely only on a direct POST that manually supplies the `next` query parameter. The regression test must reproduce the actual form workflow.
+
+### Validation
+Run the focused login and authorization tests, then run:
+
+`.venv/bin/python -m pytest -v`
+
+Run `git diff --check`.
+
+Inspect the final diff and make sure only files required for BBA-07 and its AI log entry are changed.
+
+### Documentation and commit
+Update `ASSIGNMENT_7_2_AI_LOG.md` with this actual prompt, the implementation summary, the real test results, and the Keep/Change/Reject reasoning.
+
+Only commit if all tests pass:
+
+`Fix #3: preserve login redirect destination`
+
+Report the changed files, test results, commit hash, and any remaining limitations.
+
+Do not push yet. Do not begin another fix.
+```
+
+### Copilot implementation summary
+
+- Updated the login form action to carry forward the `next` query parameter already present on the login request. The login route and `is_safe_redirect_target` validation remain unchanged.
+- Reworked the staff-calendar authorization regression to request `/calendar?date=2030-01-02`, follow the redirect, parse the rendered login form action, submit valid staff credentials through that action, and assert the redirect includes the original query string.
+- Added a protocol-relative open-redirect rejection assertion. Existing tests continue to cover external-URL rejection, direct login, and client denial of staff-only routes.
+
+### Keep/Change/Reject reasoning
+
+- **Keep:** Preserve the original local destination by placing the existing `next` value in the form action; the login route's safe-local-URL check remains the authority for redirect acceptance.
+- **Change:** Update only the login form action and relevant authentication/authorization tests, plus this log entry.
+- **Reject:** Do not change login-route redirect validation, role checks, or unrelated routes; doing so is unnecessary and risks weakening existing protections.
+
+### Tests performed
+
+- Before the template change, `.venv/bin/python -m pytest -v tests/test_authorization.py tests/test_auth.py` — **1 failed, 26 passed, 16 subtests passed**. The end-to-end test reproduced the missing `next` parameter in the rendered form action.
+- During final formatting, two focused tests initially failed because they expected the form tag on one line; their assertions were narrowed to check the actual `/login` action.
+- Final focused run: `.venv/bin/python -m pytest -v tests/test_authorization.py tests/test_auth.py` — **27 passed, 16 subtests passed in 3.34s**.
+- Final full suite: `.venv/bin/python -m pytest -v` — **189 passed, 75 subtests passed in 25.29s**.
+- `git diff --check` — passed.
+
+### Files changed for Fix #3
+
+- `templates/login.html`
+- `tests/test_authorization.py`
+- `tests/test_auth.py`
+- `ASSIGNMENT_7_2_AI_LOG.md`
