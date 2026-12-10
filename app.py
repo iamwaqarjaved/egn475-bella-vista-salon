@@ -212,6 +212,15 @@ def load_logged_in_user():
     }
 
 
+@app.after_request
+def prevent_private_response_caching(response):
+    if getattr(g, "private_response", False):
+        response.headers["Cache-Control"] = "no-store, private"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
+
+
 def is_safe_redirect_target(target):
     if not target:
         return False
@@ -232,6 +241,7 @@ def login_required(view):
     def wrapped_view(*args, **kwargs):
         if g.user is None:
             return redirect(url_for("login", next=request.full_path))
+        g.private_response = True
         return view(*args, **kwargs)
 
     return wrapped_view

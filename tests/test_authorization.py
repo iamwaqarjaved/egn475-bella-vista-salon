@@ -72,6 +72,52 @@ class AuthorizationTests(unittest.TestCase):
             session["user_id"] = self.user_ids[role]
         return client
 
+    def assert_private_cache_headers(self, response):
+        self.assertEqual(
+            response.headers["Cache-Control"],
+            "no-store, private",
+        )
+        self.assertEqual(response.headers["Pragma"], "no-cache")
+        self.assertEqual(response.headers["Expires"], "0")
+
+    def test_authenticated_pages_use_private_cache_policy(self):
+        protected_pages = (
+            (self.staff, "/calendar"),
+            (self.staff, "/appointments"),
+            (self.staff, "/services/admin"),
+            (self.staff, "/admin/services/new"),
+            (self.client, "/appointments"),
+            (self.client, "/book"),
+        )
+        for authenticated_client, path in protected_pages:
+            with self.subTest(path=path):
+                response = authenticated_client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assert_private_cache_headers(response)
+
+        calendar_response = self.staff.get("/calendar")
+        self.assertIn(b'window.addEventListener("pagehide"', calendar_response.data)
+        self.assertIn(b'window.addEventListener("pageshow"', calendar_response.data)
+
+        denied_response = self.client.get("/calendar")
+        self.assertEqual(denied_response.status_code, 403)
+        self.assert_private_cache_headers(denied_response)
+
+    def test_public_pages_and_static_assets_do_not_get_private_cache_policy(self):
+        for path in ("/", "/services", "/static/css/auth.css"):
+            with self.subTest(path=path):
+                response = self.staff.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertNotIn(
+                    "no-store",
+                    response.headers.get("Cache-Control", ""),
+                )
+                if path != "/static/css/auth.css":
+                    self.assertNotIn(
+                        b'window.addEventListener("pagehide"',
+                        response.data,
+                    )
+
     def test_guest_staff_calendar_redirect_preserves_safe_destination(self):
         response = self.guest.get("/calendar?date=2030-01-02")
 

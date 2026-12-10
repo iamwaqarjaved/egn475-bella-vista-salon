@@ -236,8 +236,12 @@ class AuthenticationTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.headers["Location"], "/")
+        self.assertEqual(response.headers["Cache-Control"], "no-store, private")
         with self.client.session_transaction() as session:
             self.assertEqual(dict(session), {})
+        protected_page = self.client.get("/appointments")
+        self.assertEqual(protected_page.status_code, 302)
+        self.assertTrue(protected_page.headers["Location"].startswith("/login?next="))
         self.assertEqual(self.client.get("/logout").status_code, 405)
 
     def test_anonymous_request_has_no_current_user(self):

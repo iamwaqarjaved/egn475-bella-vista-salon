@@ -281,3 +281,193 @@ Do not push yet. Do not begin another fix.
 - `tests/test_authorization.py`
 - `tests/test_auth.py`
 - `ASSIGNMENT_7_2_AI_LOG.md`
+
+## Fix #4 — BBA-08: Prevent protected content from reappearing after logout
+
+### Prompt (verbatim)
+
+```text
+You are implementing **Fix #4 for EGN 475 Week 7 Assignment 7.2 — Bella Vista Salon**.
+
+# BBA-08: Prevent protected customer and staff information from appearing after logout through browser Back navigation.
+
+## 1. Verified browser reproduction
+The following behavior was reproduced manually in Chrome:
+
+1. Log in using the staff account.
+2. Open the Staff Calendar.
+3. View a test appointment containing customer information.
+4. Click Log out.
+5. Press the browser Back button.
+6. The previously rendered Staff Calendar reappears, including customer appointment information.
+7. Refresh the restored page.
+8. The application redirects to the login page.
+This demonstrates that server-side authentication is enforced on a fresh request, but previously rendered protected content can remain visible through browser history restoration.
+
+Severity: High, because staff-only customer and appointment information is exposed after logout.
+
+## 2. Previous fixes — preserve these
+Do not undo, rewrite, or regress:
+
+- BBA-01: `e051bb8` — require deployment session secret.
+- BBA-04: `62af2ba` and `b7ff303` — validate and accurately render maximum service prices.
+- BBA-07: `b48df3c` — preserve login redirect destination.
+Do not reset, rebase, or rewrite commit history.
+
+## 3. Investigation requirements
+Before editing:
+
+1. Inspect the current Git status, branch, and latest commit.
+2. Inspect Flask authentication decorators and protected routes.
+3. Identify routes that return staff or customer-specific information.
+4. Inspect existing HTTP response headers.
+5. Investigate how Chrome browser caching and back-forward cache restoration can preserve authenticated page content.
+6. Identify a central, maintainable way to protect all authenticated HTML responses rather than fixing only the calendar page.
+Do not assume a client-side refresh alone is sufficient.
+
+## 4. Implementation requirements
+Implement an appropriate HTTP caching policy for authenticated pages containing protected information.
+
+Consider:
+
+- `Cache-Control: no-store, private`
+- Appropriate legacy cache-prevention headers where justified.
+- The logout response and session-clearing behavior.
+- Chrome back-forward cache restoration.
+- A carefully scoped `pageshow` handler if required to force revalidation when a protected page is restored from browser history.
+The final implementation must:
+
+1. Prevent authenticated staff and customer pages from being retained and displayed after logout.
+2. Cover all relevant protected pages, including the Staff Calendar, My Appointments, and administrative pages.
+3. Preserve normal page navigation while the user is authenticated.
+4. Preserve existing session clearing and server-side authentication checks.
+5. Ensure a fresh request after logout redirects to login or denies access as appropriate.
+6. Avoid disabling browser caching unnecessarily for public pages and static assets.
+7. Avoid introducing a redirect loop or unnecessary reload loop.
+8. Avoid weakening authentication or authorization.
+9. Not rely only on JavaScript to protect sensitive information.
+Do not expose private data in error pages, browser console messages, or logs.
+
+## 5. Regression testing
+Add automated regression tests that verify:
+
+- Authenticated staff calendar responses carry the intended no-store cache policy.
+- Authenticated customer appointment responses carry the intended no-store cache policy.
+- Other relevant protected routes receive the same protection.
+- Public pages and static resources are not unnecessarily subjected to the authenticated-page policy.
+- Logout clears the session and returns the correct response.
+- Accessing protected URLs after logout redirects to login or denies access.
+- Existing authentication, authorization, and login redirect tests still pass.
+Important: Automated Flask tests cannot fully reproduce Chrome's back-forward cache behavior. Do not claim the browser-specific behavior is fixed solely because response-header tests pass.
+
+## 6. Manual browser verification instructions
+Document the exact manual test that must be performed after implementation:
+
+1. Log in as staff.
+2. Open the Staff Calendar containing a dummy customer appointment.
+3. Log out.
+4. Press Chrome Back.
+5. Verify the old private calendar content is not displayed.
+6. Refresh and confirm the user remains unauthenticated.
+7. Repeat for My Appointments using a client account.
+Do not claim manual verification is complete. I will perform it in Chrome after reviewing your implementation.
+
+## 7. AI log
+Update `ASSIGNMENT_7_2_AI_LOG.md` with:
+
+- This actual prompt.
+- The original reproduction steps.
+- Copilot/Claude Code's actual implementation summary.
+- Actual regression tests and their results.
+- Keep/Change/Reject reasoning.
+- The outstanding manual browser verification.
+Do not invent results or claim that browser validation passed.
+
+## 8. Validation
+Run focused authentication and cache-policy tests first.
+
+Then run:
+
+`.venv/bin/python -m pytest -v`
+
+Also run:
+
+`git diff --check`
+
+Review the full diff and ensure previous fixes remain intact.
+
+Use isolated test databases. Do not modify production data.
+
+## 9. Commit
+If all automated tests pass, create one dedicated commit:
+
+`Fix #4: prevent cached protected pages after logout`
+
+Do not include unrelated changes.
+
+Do not push to GitHub.
+Do not create the v0.3 tag.
+Do not start BBA-09.
+
+## 10. Final report
+Report:
+
+1. Root cause.
+2. Implementation details.
+3. Changed files.
+4. Automated test results.
+5. Commit hash.
+6. Whether the worktree is clean.
+7. Exact manual Chrome verification still required.
+8. Any remaining limitations.
+Stop after completing BBA-08.
+```
+
+### Original reproduction steps
+
+The reported manual Chrome reproduction was: log in as staff; open the Staff Calendar and view a test appointment with customer information; log out; press Back and observe the old calendar/customer details; refresh and observe a redirect to login. This is the user's supplied reproduction; Copilot did not repeat it in Chrome.
+
+### Investigation notes
+
+- Before editing, the worktree was clean on branch `main`, at `b48df3c` (`Fix #3: preserve login redirect destination`). The application had no existing response cache-policy handler or `Cache-Control`/legacy cache-prevention headers.
+- Protected routes are consistently wrapped by `login_required`; staff- and client-specific routes add their role decorators. `/calendar`, `/appointments`, booking pages, and administration pages therefore share one suitable place to mark authenticated responses.
+- Chrome's back/forward cache is an in-memory page snapshot, separate from the HTTP cache. Current Chrome guidance describes eligibility for `Cache-Control: no-store` pages under some conditions, so `no-store` alone is not treated as proof that a page cannot reappear. See [Chrome's no-store/BFCache guidance](https://developer.chrome.com/docs/web-platform/bfcache-ccns/) and [the BFCache guide](https://web.dev/articles/bfcache).
+- The `pageshow` event includes a `persisted` flag for BFCache restores; it is used only as a supplemental revalidation mechanism. See [MDN's pageshow documentation](https://developer.mozilla.org/en-US/docs/Web/API/Window/pageshow_event).
+
+### Copilot implementation summary
+
+- Marked requests as private at the shared `login_required` decorator, then applied `Cache-Control: no-store, private`, `Pragma: no-cache`, and `Expires: 0` centrally in an `after_request` handler. This covers authenticated responses, including logout redirects and role-denied responses, without applying the policy to public routes or static assets.
+- Added a conditional handler in the shared base template for protected pages, keyed to the `login_required` marker: when a page is about to be preserved in BFCache, it hides the document; on a BFCache `pageshow` restore, it reloads so the server-side session and role checks run again. Public pages and static assets are not given this handler. A fresh request after logout remains the primary enforcement.
+- Added isolated-database tests for staff calendar, client/staff appointment history, booking and administration pages, role-denied responses, public routes, static assets, logout headers/session clearing, and post-logout protected access.
+
+### Keep/Change/Reject reasoning
+
+- **Keep:** Retain the existing session-clearing logout route, `login_required` behavior, and role authorization checks.
+- **Change:** Add a shared private-response cache policy and a conditionally rendered BFCache hide-and-reload guard for protected pages.
+- **Reject:** Do not set `no-store` for public routes or static assets, do not rely solely on JavaScript, and do not install an unconditional `unload` handler or reload loop.
+
+### Tests performed
+
+- Final focused authentication, authorization, and cache-policy tests: `.venv/bin/python -m pytest -v tests/test_auth.py tests/test_authorization.py` — **29 passed, 25 subtests passed in 3.50s**.
+- Final full suite: `.venv/bin/python -m pytest -v` — **191 passed, 84 subtests passed in 24.95s**.
+- `git diff --check` — passed.
+
+### Manual Chrome verification still required
+
+Copilot did not perform browser verification. After reviewing the change, manually:
+
+1. Log in as staff.
+2. Open the Staff Calendar containing a dummy customer appointment.
+3. Log out.
+4. Press Chrome Back.
+5. Verify the old private calendar content is not displayed.
+6. Refresh and confirm the user remains unauthenticated.
+7. Repeat for My Appointments using a client account.
+
+### Files changed for Fix #4
+
+- `app.py`
+- `templates/base.html`
+- `tests/test_authorization.py`
+- `tests/test_auth.py`
+- `ASSIGNMENT_7_2_AI_LOG.md`
