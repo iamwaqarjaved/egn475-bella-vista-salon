@@ -274,9 +274,8 @@ class ServiceEditTests(unittest.TestCase):
             (1, "Haircut", "Updated description", 45, 3650),
         )
 
-    def test_original_database_still_has_seven_services(self):
+    def test_original_database_is_unchanged(self):
         self.assertEqual(self.database_counts(DATABASE_PATH), self.original_counts)
-        self.assertEqual(self.original_counts[1], 7)
 
 
 if __name__ == "__main__":

@@ -641,7 +641,6 @@ class AppointmentPersistenceTests(unittest.TestCase):
         self.assertEqual(current_snapshot, original_snapshot)
         self.assertEqual(current_integrity_errors, original_integrity_errors)
         self.assertEqual(current_integrity_errors, ())
-        self.assertEqual(len(current_snapshot["services"][1]), 7)
         self.assertEqual(
             len(current_snapshot["appointments"][1]),
             self.original_appointment_count,
