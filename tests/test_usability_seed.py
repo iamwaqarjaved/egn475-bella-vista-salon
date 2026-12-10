@@ -12,6 +12,7 @@ from unittest.mock import patch
 from werkzeug.security import check_password_hash
 
 import db
+import usability_test_environment as usability_environment
 from app import app
 from usability_test_environment import (
     CASEY_NOTE,
@@ -192,6 +193,157 @@ class UsabilitySeedTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(ValueError, "SHA-256 manifest"):
                 reset_participant_database(self.workspace, "tester-2")
+
+    def _assert_participant_sidecar_refused(self, suffix, participant_exists):
+        baseline_hash_source = sha256(SOURCE_DATABASE)
+        self.workspace = self.root / f"participant-{suffix[1:]}-{participant_exists}"
+        result = self.prepare()
+        baseline_path = Path(result["baseline"])
+        baseline_hash = sha256(baseline_path)
+        working_path = self.workspace / "tester-2.sqlite"
+        original_working_bytes = b"existing participant database"
+        if participant_exists:
+            working_path.write_bytes(original_working_bytes)
+        sidecar_path = Path(f"{working_path}{suffix}")
+        sidecar_contents = b"unexpected SQLite sidecar"
+        sidecar_path.write_bytes(sidecar_contents)
+
+        with patch.dict(
+            os.environ,
+            {
+                "USABILITY_CLIENT_USERNAME": CLIENT_CREDENTIALS[0],
+                "USABILITY_STAFF_USERNAME": STAFF_CREDENTIALS[0],
+            },
+            clear=False,
+        ):
+            with self.assertRaisesRegex(ValueError, "SQLite sidecar"):
+                reset_participant_database(self.workspace, "tester-2")
+
+        self.assertEqual(sidecar_path.read_bytes(), sidecar_contents)
+        if participant_exists:
+            self.assertEqual(working_path.read_bytes(), original_working_bytes)
+        else:
+            self.assertFalse(working_path.exists())
+        self.assertEqual(sha256(baseline_path), baseline_hash)
+        self.assertEqual(sha256(SOURCE_DATABASE), baseline_hash_source)
+
+    def test_existing_participant_wal_sidecar_is_rejected(self):
+        self._assert_participant_sidecar_refused("-wal", participant_exists=True)
+
+    def test_existing_participant_shm_sidecar_is_rejected(self):
+        self._assert_participant_sidecar_refused("-shm", participant_exists=True)
+
+    def test_existing_participant_journal_sidecar_is_rejected(self):
+        self._assert_participant_sidecar_refused(
+            "-journal",
+            participant_exists=True,
+        )
+
+    def test_orphaned_participant_wal_sidecar_is_rejected(self):
+        self._assert_participant_sidecar_refused("-wal", participant_exists=False)
+
+    def test_orphaned_participant_shm_sidecar_is_rejected(self):
+        self._assert_participant_sidecar_refused("-shm", participant_exists=False)
+
+    def test_orphaned_participant_journal_sidecar_is_rejected(self):
+        self._assert_participant_sidecar_refused(
+            "-journal",
+            participant_exists=False,
+        )
+
+    def _assert_baseline_sidecar_rejected(self, suffix):
+        baseline_hash_source = sha256(SOURCE_DATABASE)
+        self.workspace = self.root / f"baseline-{suffix[1:]}"
+        result = self.prepare()
+        baseline_path = Path(result["baseline"])
+        baseline_hash = sha256(baseline_path)
+        sidecar_path = Path(f"{baseline_path}{suffix}")
+        sidecar_contents = b"unexpected baseline sidecar"
+        sidecar_path.write_bytes(sidecar_contents)
+        environment = {
+            "USABILITY_CLIENT_USERNAME": CLIENT_CREDENTIALS[0],
+            "USABILITY_STAFF_USERNAME": STAFF_CREDENTIALS[0],
+        }
+
+        with patch.dict(os.environ, environment, clear=False):
+            with self.assertRaisesRegex(ValueError, "SQLite sidecar"):
+                reset_participant_database(self.workspace, "tester-2")
+
+            verification = app.test_cli_runner().invoke(
+                args=[
+                    "verify-usability-database",
+                    "--database",
+                    str(baseline_path),
+                ]
+            )
+
+        self.assertNotEqual(verification.exit_code, 0)
+        self.assertIn("SQLite sidecar", verification.output)
+        self.assertEqual(sidecar_path.read_bytes(), sidecar_contents)
+        self.assertEqual(sha256(baseline_path), baseline_hash)
+        self.assertFalse((self.workspace / "tester-2.sqlite").exists())
+        self.assertEqual(sha256(SOURCE_DATABASE), baseline_hash_source)
+
+    def test_baseline_wal_sidecar_is_rejected(self):
+        self._assert_baseline_sidecar_rejected("-wal")
+
+    def test_baseline_shm_sidecar_is_rejected(self):
+        self._assert_baseline_sidecar_rejected("-shm")
+
+    def test_baseline_journal_sidecar_is_rejected(self):
+        self._assert_baseline_sidecar_rejected("-journal")
+
+    def test_baseline_hash_verification_succeeds_without_sidecars(self):
+        result = self.prepare()
+        baseline_path = Path(result["baseline"])
+        baseline_hash = sha256(baseline_path)
+        self.assertFalse(any(Path(f"{baseline_path}{suffix}").exists()
+                             for suffix in ("-wal", "-shm", "-journal")))
+
+        with patch.dict(
+            os.environ,
+            {
+                "USABILITY_CLIENT_USERNAME": CLIENT_CREDENTIALS[0],
+                "USABILITY_STAFF_USERNAME": STAFF_CREDENTIALS[0],
+            },
+            clear=False,
+        ):
+            verification = app.test_cli_runner().invoke(
+                args=[
+                    "verify-usability-database",
+                    "--database",
+                    str(baseline_path),
+                ]
+            )
+
+        self.assertEqual(verification.exit_code, 0, verification.output)
+        self.assertEqual(sha256(baseline_path), baseline_hash)
+
+    def test_preparation_preserves_unexpected_baseline_sidecar(self):
+        source_hash = sha256(SOURCE_DATABASE)
+        original_backup = usability_environment._backup_database
+
+        def backup_with_baseline_sidecar(source, destination_path):
+            result = original_backup(source, destination_path)
+            if Path(destination_path).name == "baseline.sqlite":
+                Path(f"{destination_path}-wal").write_bytes(b"unexpected")
+            return result
+
+        with patch.dict(os.environ, ENVIRONMENT, clear=False):
+            with patch(
+                "usability_test_environment._backup_database",
+                side_effect=backup_with_baseline_sidecar,
+            ):
+                with self.assertRaisesRegex(ValueError, "SQLite sidecar"):
+                    prepare_usability_environment(self.source, self.workspace)
+
+        baseline_path = self.workspace / "baseline.sqlite"
+        sidecar_path = Path(f"{baseline_path}-wal")
+        self.assertTrue(baseline_path.exists())
+        self.assertEqual(sidecar_path.read_bytes(), b"unexpected")
+        self.assertFalse((self.workspace / "baseline.sha256").exists())
+        self.assertFalse((self.workspace / "tester-1.sqlite").exists())
+        self.assertEqual(sha256(SOURCE_DATABASE), source_hash)
 
     def test_preparation_creates_correct_hashed_test_accounts(self):
         result = self.prepare()

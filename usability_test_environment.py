@@ -17,6 +17,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 PROTECTED_DATABASE = PROJECT_ROOT / "instance" / "salon.sqlite"
 CASEY_NOTE = "Usability test seed appointment."
 PARTICIPANTS = ("tester-1", "tester-2", "tester-3")
+SQLITE_SIDECAR_SUFFIXES = ("-wal", "-shm", "-journal")
 
 
 def _resolved_path(path, *, strict=False):
@@ -117,6 +118,26 @@ def _file_sha256(path):
         for chunk in iter(lambda: database_file.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _sqlite_sidecars(database_path):
+    database_path = Path(database_path)
+    return tuple(
+        Path(f"{database_path}{suffix}")
+        for suffix in SQLITE_SIDECAR_SUFFIXES
+        if os.path.lexists(f"{database_path}{suffix}")
+    )
+
+
+def _assert_no_sqlite_sidecars(database_path):
+    sidecars = _sqlite_sidecars(database_path)
+    if sidecars:
+        paths = ", ".join(str(sidecar) for sidecar in sidecars)
+        raise ValueError(
+            f"Unexpected SQLite sidecar(s) for {database_path}: {paths}. "
+            "Stop any process using this database and inspect these files "
+            "before retrying."
+        )
 
 
 def _baseline_manifest_path(baseline_path):
@@ -446,6 +467,7 @@ def prepare_usability_environment(source_path, workspace_path):
         with _open_readonly(staging_path) as prepared:
             created_paths.append(baseline_path)
             _backup_database(prepared, baseline_path)
+        _assert_no_sqlite_sidecars(baseline_path)
         _verify_database(
             baseline_path,
             client_credentials[0],
@@ -472,6 +494,8 @@ def prepare_usability_environment(source_path, workspace_path):
         for created_path in created_paths:
             if created_path == manifest_path:
                 created_path.unlink(missing_ok=True)
+            elif created_path == baseline_path and _sqlite_sidecars(created_path):
+                continue
             else:
                 _remove_database_files(created_path)
         raise
@@ -528,6 +552,8 @@ def reset_participant_database(workspace_path, participant):
     )
     client_username, staff_username = _read_environment_usernames()
     with _exclusive_database_lock(working_path, error_message):
+        _assert_no_sqlite_sidecars(baseline_path)
+        _assert_no_sqlite_sidecars(working_path)
         baseline_hash_before = _file_sha256(baseline_path)
         expected_baseline_hash = _expected_baseline_sha256(baseline_path)
         if baseline_hash_before != expected_baseline_hash:
@@ -535,14 +561,6 @@ def reset_participant_database(workspace_path, participant):
                 "baseline.sqlite does not match its prepared SHA-256 manifest."
             )
         _verify_database(baseline_path, client_username, staff_username)
-
-        if working_path.exists():
-            for suffix in ("-wal", "-shm", "-journal"):
-                if Path(str(working_path) + suffix).exists():
-                    raise ValueError(
-                        f"Refusing to reset while SQLite sidecar exists: "
-                        f"{working_path}{suffix}"
-                    )
 
         descriptor, temporary_name = tempfile.mkstemp(
             prefix=f".{participant}-reset-",
@@ -639,6 +657,7 @@ def register_cli(app):
             resolved_database = _resolved_path(database, strict=True)
             client_username, staff_username = _read_environment_usernames()
             if resolved_database.name == "baseline.sqlite":
+                _assert_no_sqlite_sidecars(resolved_database)
                 expected_hash = _expected_baseline_sha256(resolved_database)
                 if _file_sha256(resolved_database) != expected_hash:
                     raise ValueError(
