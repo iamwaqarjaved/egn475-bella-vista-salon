@@ -922,3 +922,45 @@ can you analysis this snap app logo and navigation, needs professional look. Ple
 - Full run: `.venv/bin/python -m unittest discover -s tests -v` — 139 tests passed.
 - Browser preview: checked staff navigation at 1280px, 752px, 390px, and 320px. Desktop stayed in a single row; narrower widths stacked the wordmark above centered links; document width matched viewport at each size and the logout control measured 88px wide at 390px and 320px. Captured a browser screenshot at 752px.
 - `git diff --check` passed. The preview used a temporary database and test-only staff account; no live database write or provisioning command was run.
+
+## Service administration responsiveness — User prompt (verbatim)
+
+```text
+Make two targeted mobile responsiveness corrections in Bella Vista Salon.
+
+1. Add New Service form:
+
+- At phone-sized widths, change the two-column form grid to a single-column layout.
+- Keep every label and input readable and full-width.
+- Preserve the existing two-column desktop layout.
+2. Services Administration table:
+
+- Prevent table columns from shrinking excessively on mobile.
+- Give the table an appropriate minimum width.
+- Retain horizontal scrolling on its existing wrapper.
+- Preserve all columns, data, and existing actions.
+Preserve the redesigned shared navigation, Pico CSS, colors, desktop styling, and all application functionality.
+
+Do not change Python routes, authentication, authorization, appointment ownership, or database code.
+
+Add or update responsive tests if the existing test structure supports them. Run the full test suite, check git diff, and update ASSIGNMENT_6_1_AI_LOG.md with the actual prompt and implementation decisions.
+
+Do not modify the live database.
+
+Commit only when tests pass:
+
+fix(ui): improve mobile service admin layouts
+```
+
+## Service administration responsiveness — Implementation record
+
+- **Inspected:** `service_new.html`, `services_admin.html`, the shared `services_admin.css`, and existing service creation/edit tests. The form already used a two-column grid with a single-column rule only at 600px; fields were globally full-width. The admin table already had a scroll wrapper and a 52rem minimum width.
+- **Changed:** Expanded the form's single-column breakpoint to 768px while preserving the two-column desktop grid and full-width field controls. Constrained the existing table wrapper to its available width and increased the table minimum width to 60rem so its six columns and actions remain legible while the wrapper scrolls horizontally.
+- **Tests:** Added focused CSS regression checks for the mobile form grid/full-width controls and the table's minimum width/scrolling wrapper.
+- **Browser verification:** Used an isolated temporary database. At 390px the form rendered one column with all four controls matching the grid width; the administration table's wrapper was 358px wide and scrolled a 960px table without widening the document. At 1280px the form retained two equal columns. No live database was used.
+
+### Validation record
+
+- Focused run: `.venv/bin/python -m unittest tests.test_service_creation tests.test_service_edit -v` — 34 tests passed.
+- Full run: `.venv/bin/python -m unittest discover -s tests -v` — 141 tests passed.
+- `git diff --check` passed. A read-only post-test check found 3 users, 7 services, and 9 appointments in `instance/salon.sqlite`; the suite used copied temporary databases and the browser preview used its own temporary database.

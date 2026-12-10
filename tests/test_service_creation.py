@@ -83,6 +83,21 @@ class ServiceCreationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Add New Service", response.data)
 
+    def test_mobile_service_form_uses_one_column_with_full_width_fields(self):
+        stylesheet = (
+            ROOT / "static" / "css" / "services_admin.css"
+        ).read_text(encoding="utf-8")
+        mobile_styles = stylesheet.split(
+            "@media (max-width: 768px)",
+            maxsplit=1,
+        )[1]
+
+        self.assertIn("grid-template-columns: repeat(2, minmax(0, 1fr));", stylesheet)
+        self.assertIn("grid-template-columns: minmax(0, 1fr);", mobile_styles)
+        self.assertIn(".form-field {\n  min-width: 0;", stylesheet)
+        self.assertIn(".form-field input,\n.form-field textarea {", stylesheet)
+        self.assertIn("width: 100%;", stylesheet)
+
     def test_valid_creation_redirects_and_flashes_once(self):
         initial_count = self.service_count()
         response = self.post_form()

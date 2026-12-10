@@ -107,6 +107,23 @@ class ServiceEditTests(unittest.TestCase):
                 )
         self.assertIn('href="/admin/services/new"', page)
 
+    def test_admin_table_scrolls_with_readable_minimum_width(self):
+        stylesheet = (
+            ROOT / "static" / "css" / "services_admin.css"
+        ).read_text(encoding="utf-8")
+        wrapper_styles = stylesheet.split(
+            ".table-scroll {",
+            maxsplit=1,
+        )[1].split("}", maxsplit=1)[0]
+        table_styles = stylesheet.split(
+            ".table-scroll table {",
+            maxsplit=1,
+        )[1].split("}", maxsplit=1)[0]
+
+        self.assertIn("overflow-x: auto;", wrapper_styles)
+        self.assertIn("max-width: 100%;", wrapper_styles)
+        self.assertIn("min-width: 60rem;", table_styles)
+
     def test_get_edit_form_prefills_all_existing_values(self):
         response = self.client.get("/admin/services/1/edit")
         page = response.get_data(as_text=True)
