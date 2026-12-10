@@ -93,10 +93,19 @@ GitHub: https://github.com/iamwaqarjaved/egn475-bella-vista-salon
 
 ## Local Flask Configuration
 
-The app reads `SECRET_KEY` from the environment and falls back to `dev` for
-local development. The fallback is not a deployment secret. Configure a
-private random key in the deployment environment; this project does not provide
-or manage a production secret.
+The app requires `SECRET_KEY` in the environment and will not start without it.
+Generate a private key for local development in your shell:
+
+```bash
+export SECRET_KEY="$(.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+.venv/bin/python -m flask --app app run
+unset SECRET_KEY
+```
+
+Keep the value in your local environment or a deployment secret manager; do not
+put it in source code or commit it. Use a stable, private value for a deployment
+so sessions remain valid across application restarts. Pytest supplies a
+separate, per-run test key before importing the app.
 
 ## Authentication Database Setup
 
@@ -137,10 +146,6 @@ unsupported existing role needs a deliberate resolution.
 services, and appointments tables, deleting existing application data. Use it
 only when creating a new disposable database. Use `flask migrate-auth-schema`
 and `flask seed-staff` for an existing initialized database.
-
-`FLASK_SECRET_KEY` is a separate setting from the staff credentials. Its
-development fallback is not a deployment secret; configure a private random
-value for any deployed application.
 
 ---
 

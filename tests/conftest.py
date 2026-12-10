@@ -1,5 +1,11 @@
+import os
+import secrets
+
 import pytest
 from werkzeug.security import generate_password_hash
+
+# The module-level Flask app is imported before pytest fixtures can configure it.
+os.environ["SECRET_KEY"] = secrets.token_urlsafe(32)
 
 import db
 from app import app as flask_app

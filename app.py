@@ -164,7 +164,12 @@ APPOINTMENT_STATUS_ACTION_LABELS = {
 }
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev")
+secret_key = os.environ.get("SECRET_KEY")
+if not secret_key or not secret_key.strip():
+    raise RuntimeError(
+        "SECRET_KEY environment variable must be set before starting the application."
+    )
+app.config["SECRET_KEY"] = secret_key
 os.makedirs(app.instance_path, exist_ok=True)
 database_path = os.environ.get(
     "BELLA_VISTA_DATABASE",
