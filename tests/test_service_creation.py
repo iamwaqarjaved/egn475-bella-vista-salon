@@ -173,11 +173,22 @@ class ServiceCreationTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 302)
         with sqlite3.connect(self.test_database) as database:
-            price_cents = database.execute(
-                "SELECT price_cents FROM services WHERE name = ?",
+            service_id, price_cents = database.execute(
+                "SELECT id, price_cents FROM services WHERE name = ?",
                 ("Maximum Price Service",),
-            ).fetchone()[0]
+            ).fetchone()
         self.assertEqual(price_cents, 9223372036854775807)
+
+        customer = self.create_authenticated_client("client")
+        rendered_pages = (
+            self.client.get("/services").get_data(as_text=True),
+            self.client.get(f"/services/{service_id}").get_data(as_text=True),
+            self.client.get("/services/admin").get_data(as_text=True),
+            customer.get(f"/book/review?service_id={service_id}").get_data(as_text=True),
+        )
+        for page_index, page in enumerate(rendered_pages):
+            with self.subTest(page_index=page_index):
+                self.assertIn("$92233720368547758.07", page)
 
     def test_price_above_sqlite_integer_limit_is_rejected(self):
         for price in ("92233720368547758.08", "9" * 500):

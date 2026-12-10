@@ -369,6 +369,11 @@ def display_appointment_time(value):
     return parsed_time.strftime("%I:%M %p").lstrip("0")
 
 
+@app.template_filter("format_price_cents")
+def format_price_cents(price_cents):
+    return f"{price_cents // 100}.{price_cents % 100:02d}"
+
+
 def appointment_for_view(row):
     return {
         "id": row["id"],

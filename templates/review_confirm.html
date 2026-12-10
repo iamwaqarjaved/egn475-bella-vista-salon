@@ -58,7 +58,7 @@
             </div>
             <div>
               <dt>Price</dt>
-              <dd>${{ "%.2f"|format(service.price_cents / 100) }}</dd>
+              <dd>${{ service.price_cents|format_price_cents }}</dd>
             </div>
           {% endif %}
           <div>

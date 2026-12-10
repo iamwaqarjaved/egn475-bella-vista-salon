@@ -51,7 +51,7 @@
                   <td>{{ service.name }}</td>
                   <td>{{ service.description }}</td>
                   <td>{{ service.duration_minutes }} minutes</td>
-                  <td>${{ "%.2f"|format(service.price_cents / 100) }}</td>
+                  <td>${{ service.price_cents|format_price_cents }}</td>
                   <td>
                     {% if service.active %}
                       <span class="service-status">Active</span>

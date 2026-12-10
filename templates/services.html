@@ -23,7 +23,7 @@
         <p class="service-details">
           {{ service.duration_minutes }} minutes
           <span aria-hidden="true">·</span>
-          ${{ "%.2f"|format(service.price_cents / 100) }}
+          ${{ service.price_cents|format_price_cents }}
         </p>
         <a
           href="{{ url_for('service_detail', service_id=service.id) }}"

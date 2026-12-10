@@ -156,20 +156,21 @@ Do not push yet. Do not begin Fix #3.
 
 - Defined the maximum service price from SQLite's signed 64-bit `INTEGER` cents range: `2**63 - 1` cents, or `$92,233,720,368,547,758.07`.
 - Added a shared validation check before either service-creation or service-edit conversion and database writes. Values above the storage limit receive the normal HTTP 400 form response.
-- Extended isolated creation tests to verify the maximum cents value is stored exactly, the one-cent-over value and 500-digit value are rejected without inserting a service, and an ordinary `$12.50` price remains stored as `1250` cents.
+- Added exact integer-based price formatting to all four service-price displays after verification showed float conversion rounded the maximum stored value incorrectly.
+- Extended isolated creation tests to verify the maximum cents value is stored and rendered exactly, the one-cent-over value and 500-digit value are rejected without inserting a service, and an ordinary `$12.50` price remains stored as `1250` cents.
 - Added an edit-path regression proving an invalid extreme price returns 400 and leaves the existing service unchanged.
 
 ### Supported price range decision
 
 The boundary is not a business price cap: it is the largest integer representable in the existing SQLite `price_cents INTEGER` column. The maximum accepted price with two decimal places is `$92,233,720,368,547,758.07`; `$92,233,720,368,547,758.08` exceeds the storage range and is rejected.
 
-**Decision: Kept.** This uses the existing storage limit, preserves ordinary positive two-decimal prices and existing zero/negative validation, and applies the same shared validator to create and edit. The regression tests failed against the old behavior as HTTP 500 responses before the validator change.
+**Decision: Kept.** This uses the existing storage limit, preserves ordinary positive two-decimal prices and existing zero/negative validation, applies the same shared validator to create and edit, and renders the maximum exactly without floating-point rounding. The regression tests failed against the old behavior as HTTP 500 responses before the validator change. A maximum-price display test also exposed float rounding after the initial validation change; exact integer formatting was added to the four displays.
 
 ### Tests performed
 
 - Before implementation, targeted service tests: **3 failed, 36 passed, 15 subtests passed**. The max-plus-one, 500-digit create, and 500-digit edit cases reproduced HTTP 500.
-- After implementation, targeted: `.venv/bin/python -m pytest -v tests/test_service_creation.py tests/test_service_edit.py` — **37 passed, 17 subtests passed**.
-- Full suite: `.venv/bin/python -m pytest -v` — **189 passed, 71 subtests passed in 25.62s**.
+- The maximum-price display assertion failed against float-based formatting; after switching the displays to exact integer formatting, targeted: `.venv/bin/python -m pytest -v tests/test_service_creation.py tests/test_service_edit.py` — **37 passed, 21 subtests passed**.
+- Full suite: `.venv/bin/python -m pytest -v` — **189 passed, 75 subtests passed in 25.16s**.
 - `git diff --check` — passed.
 
 ### Files changed for Fix #2
@@ -177,4 +178,8 @@ The boundary is not a business price cap: it is the largest integer representabl
 - `app.py`
 - `tests/test_service_creation.py`
 - `tests/test_service_edit.py`
+- `templates/services.html`
+- `templates/service_detail.html`
+- `templates/services_admin.html`
+- `templates/review_confirm.html`
 - `ASSIGNMENT_7_2_AI_LOG.md`
