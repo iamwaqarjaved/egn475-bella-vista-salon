@@ -133,6 +133,14 @@
     flex-direction: column;
   }
 
+  .date-form label {
+    flex: 0 1 auto;
+  }
+
+  .date-form input {
+    margin-bottom: 0;
+  }
+
   .date-form button {
     width: 100%;
   }

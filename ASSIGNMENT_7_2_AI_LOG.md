@@ -471,3 +471,173 @@ Copilot did not perform browser verification. After reviewing the change, manual
 - `tests/test_authorization.py`
 - `tests/test_auth.py`
 - `ASSIGNMENT_7_2_AI_LOG.md`
+
+## Fix #5 — BBA-09: Mobile Staff Calendar date-form spacing
+
+### Prompt (verbatim)
+
+```text
+You are implementing **Fix #5 for EGN 475 Week 7 Assignment 7.2 — Bella Vista Salon**.
+
+# BBA-09: Excessive vertical spacing in the mobile Staff Calendar date-selection form
+
+## 1. Verified browser reproduction
+The issue has been manually reproduced in Chrome DevTools:
+
+- Viewport 375 × 667.
+- Viewport 320 × 649.
+- Additional screenshot at 320 × 667.
+On the Staff Calendar page:
+
+1. The "Daily Appointment Schedule" heading appears.
+2. The "Select Date" label appears.
+3. An unusually large blank vertical area separates the label from the date input.
+4. The date input is pushed far below the initial viewport.
+5. The user must scroll excessively to reach the date selector and View Schedule button.
+The date selection and schedule submission are functional after scrolling. The defect is the excessive mobile layout spacing.
+
+Severity: Low.
+
+## 2. Preserve previous fixes
+Do not undo or regress:
+
+- BBA-01: `e051bb8` — deployment session secret.
+- BBA-04: `62af2ba` and `b7ff303` — service price boundary and exact rendering.
+- BBA-07: `b48df3c` — login redirect.
+- BBA-08: `3d36355` — prevent cached protected pages after logout.
+Do not rewrite Git history.
+
+## 3. Investigate before editing
+Inspect:
+
+- `templates/calendar.html`
+- `static/css/calendar.css`
+- `static/css/booking.css`
+- Shared stylesheet and layout rules.
+- Relevant responsive media queries.
+- Parent containers and form-control markup.
+Identify the exact CSS or layout rule responsible for the large vertical gap.
+
+Investigate possible causes, including:
+
+- Unintended fixed height or min-height.
+- Excessive margin or padding.
+- Flexbox/grid alignment.
+- Responsive breakpoints.
+- Inherited styles affecting the date input wrapper.
+Do not guess the cause and apply arbitrary CSS overrides.
+
+## 4. Required correction
+Make the Staff Calendar date-selection form behave naturally at mobile widths.
+
+Requirements:
+
+1. Keep the Select Date label immediately above its date input using the project's existing spacing conventions.
+2. Remove the excessive blank area between the label and input.
+3. Keep the View Schedule button directly below the date field with appropriate spacing.
+4. Preserve the existing desktop appearance.
+5. Preserve the existing calendar functionality and date selection behavior.
+6. Do not introduce horizontal viewport overflow.
+7. Do not shrink text or controls to force the layout to fit.
+8. Avoid changing unrelated pages or the general application design.
+
+## 5. Responsive verification
+Inspect the design at:
+
+- 320 × 640
+- 375 × 667
+- 768px tablet width
+- Desktop width
+Add or update automated CSS/layout tests if the existing test structure supports meaningful assertions.
+
+Do not claim automated tests prove actual visual layout.
+
+## 6. Assignment AI log
+Update `ASSIGNMENT_7_2_AI_LOG.md` with:
+
+- This actual prompt.
+- The reproduced mobile behavior.
+- The root cause identified.
+- Actual files modified.
+- Tests performed and results.
+- Keep/Change/Reject decision.
+- Manual browser verification still required.
+Do not invent browser screenshots or test results.
+
+## 7. Validation
+Run focused tests, then:
+
+`.venv/bin/python -m pytest -v`
+
+Run:
+
+`git diff --check`
+
+Inspect the final diff and ensure previous fixes remain intact.
+
+## 8. Commit
+Only commit if validation passes:
+
+`Fix #5: correct mobile calendar form spacing`
+
+Do not push to GitHub.
+Do not create the v0.3 tag.
+Do not change appointment or authentication logic.
+
+## 9. Final report
+Report:
+
+- Root cause.
+- CSS changes.
+- Changed files.
+- Test results.
+- Commit hash.
+- Worktree status.
+- Manual Chrome verification still required.
+Stop after this fix.
+```
+
+### Reproduced mobile behavior and root cause
+
+The reported Chrome DevTools reproduction showed the Select Date input and View Schedule button pushed below the initial viewport. Before editing, rendered-browser measurements confirmed the cause: `.date-form label` had `flex: 1 1 15rem`; at the `max-width: 600px` breakpoint the form changed to a column, making that 15rem flex basis a 240px-tall label. At 375 × 667, the label measured 240px tall, the input started at y=596, and the button at y=678. At 320 × 640, the input started at y=663 and the button at y=745.
+
+### Copilot implementation summary
+
+- In `static/css/calendar.css`, kept the desktop `flex: 1 1 15rem` rule and changed only the mobile rule to `flex: 0 1 auto`, allowing the label to size to its text.
+- Reset the date input's default bottom margin to zero only on mobile, so the existing 1rem form gap controls spacing between the input and button rather than combining with an extra input margin.
+- Added a source-level responsive CSS regression test that checks the desktop flex rule remains and the mobile label and input overrides exist.
+
+### Browser layout inspection
+
+The rendered app was inspected in the integrated browser at 320 × 640, 320 × 667, 375 × 667, 768 × 900, and 1280 × 900. After the change:
+
+- At 320 × 640, the label measured 24px high, the input occupied y=447–497, and the button y=513–563; both controls fit in the viewport.
+- At 320 × 667, the same label/input/button geometry fit within the viewport.
+- At 375 × 667, the label measured 24px high, the input occupied y=380–430, and the button y=446–496.
+- At 768px and 1280px, the measured layout geometry matched the pre-change values; the mobile-only override did not affect tablet or desktop layout.
+- The document width matched each viewport width at all inspected widths; no horizontal overflow was observed.
+- Submitting a changed date at 320 × 640 navigated to `/calendar?date=2026-11-26` and displayed the corresponding schedule date.
+
+These are integrated-browser observations, not the requested manual Chrome DevTools verification. No screenshot file was created or claimed.
+
+### Keep/Change/Reject reasoning
+
+- **Keep:** Preserve the existing date form markup, desktop flex sizing, breakpoints, text size, control size, and date-query behavior.
+- **Change:** Reset only the mobile label's flex basis and the mobile date input's extra bottom margin.
+- **Reject:** Do not add fixed heights, shrink controls or text, change shared styles, or alter unrelated pages or calendar logic.
+
+### Tests performed
+
+- Focused responsive stylesheet and calendar behavior tests: `.venv/bin/python -m pytest -v tests/test_error_pages.py tests/test_appointment_status.py` — **28 passed, 28 subtests passed in 4.10s**.
+- Full suite: `.venv/bin/python -m pytest -v` — **192 passed, 84 subtests passed in 25.22s**.
+- `git diff --check` — passed.
+
+### Manual browser verification still required
+
+After review, use Chrome DevTools to inspect the Staff Calendar at 320 × 640, 375 × 667, 768px, and desktop width. Confirm that Select Date remains immediately above the input, View Schedule follows with appropriate spacing, desktop appearance is unchanged, and there is no horizontal overflow. Also confirm the date selector and form submission behave normally. Copilot did not perform this manual Chrome DevTools check.
+
+### Files changed for Fix #5
+
+- `static/css/calendar.css`
+- `tests/test_error_pages.py`
+- `ASSIGNMENT_7_2_AI_LOG.md`

@@ -199,6 +199,25 @@ class ErrorPageTests(unittest.TestCase):
         self.assertIn("min-width: 5.5rem;", navigation_styles)
         self.assertIn("prefers-reduced-motion: reduce", navigation_styles)
 
+    def test_calendar_date_form_resets_flex_sizing_on_mobile(self):
+        stylesheet = (
+            ROOT / "static" / "css" / "calendar.css"
+        ).read_text(encoding="utf-8")
+        desktop_styles, mobile_styles = stylesheet.split(
+            "@media (max-width: 600px)",
+            maxsplit=1,
+        )
+
+        self.assertIn("flex: 1 1 15rem;", desktop_styles)
+        self.assertIn(
+            ".date-form label {\n    flex: 0 1 auto;",
+            mobile_styles,
+        )
+        self.assertIn(
+            ".date-form input {\n    margin-bottom: 0;",
+            mobile_styles,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
