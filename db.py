@@ -1,6 +1,9 @@
+import fcntl
 import os
 import re
 import sqlite3
+import threading
+from pathlib import Path
 
 import click
 from flask import current_app, g
@@ -8,13 +11,41 @@ from flask.cli import with_appcontext
 from werkzeug.security import generate_password_hash
 
 
+_DATABASE_USAGE_LOCKS = {}
+_DATABASE_USAGE_LOCK_GUARD = threading.Lock()
+
+
 def get_db():
     if "db" not in g:
-        g.db = sqlite3.connect(current_app.config["DATABASE"])
+        database_path = Path(current_app.config["DATABASE"]).expanduser().resolve()
+        if not current_app.testing:
+            _hold_database_usage_lock(database_path)
+        g.db = sqlite3.connect(str(database_path))
         g.db.row_factory = sqlite3.Row
         g.db.execute("PRAGMA foreign_keys = ON")
 
     return g.db
+
+
+def _hold_database_usage_lock(database_path):
+    database_path = Path(database_path)
+    with _DATABASE_USAGE_LOCK_GUARD:
+        if str(database_path) in _DATABASE_USAGE_LOCKS:
+            return
+
+        from database_lock import database_lock_file
+
+        descriptor = database_lock_file(database_path)
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            os.close(descriptor)
+            raise RuntimeError(
+                f"Database is already in use by another application process: "
+                f"{database_path}"
+            ) from error
+
+        _DATABASE_USAGE_LOCKS[str(database_path)] = descriptor
 
 
 def _validated_staff_credentials(username, password):
@@ -239,3 +270,6 @@ def init_app(app):
     app.cli.add_command(init_db_command)
     app.cli.add_command(seed_staff_command)
     app.cli.add_command(migrate_auth_schema_command)
+    import usability_test_environment
+
+    usability_test_environment.register_cli(app)

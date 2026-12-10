@@ -108,7 +108,7 @@ Set `STAFF_USERNAME` and `STAFF_PASSWORD` in the environment when initializing
 a new database. The password must contain at least eight characters; the
 initialization process hashes it before storing it.
 
-```sh
+```bash
 export STAFF_USERNAME="your-staff-username"
 read -s STAFF_PASSWORD
 export STAFF_PASSWORD
@@ -141,6 +141,40 @@ and `flask seed-staff` for an existing initialized database.
 `FLASK_SECRET_KEY` is a separate setting from the staff credentials. Its
 development fallback is not a deployment secret; configure a private random
 value for any deployed application.
+
+---
+
+## Usability test preparation
+
+The application accepts `BELLA_VISTA_DATABASE` as an explicit database path;
+it resolves the path to an absolute location. The regular local development
+default remains `instance/salon.sqlite`.
+
+Assignment 6.2 uses a separate temporary workspace outside the repository.
+Preparation requires an explicit read-only source and workspace, creates a
+prepared `baseline.sqlite`, and creates the first participant copy
+`tester-1.sqlite` using SQLite's backup API. It refuses to overwrite an
+existing baseline or participant database and never seeds the application
+default database.
+
+```bash
+WORKSPACE="/tmp/bella-vista-w6a2"
+export USABILITY_CLIENT_USERNAME="jordan.test@example.com"
+read -r -s -p "Client test password: " USABILITY_CLIENT_PASSWORD; printf '\n'
+export USABILITY_CLIENT_PASSWORD
+export USABILITY_STAFF_USERNAME="salon-staff-test"
+read -r -s -p "Staff test password: " USABILITY_STAFF_PASSWORD; printf '\n'
+export USABILITY_STAFF_PASSWORD
+./.venv/bin/flask --app app prepare-usability-test \
+  --source "$PWD/instance/salon.sqlite" \
+  --workspace "$WORKSPACE"
+```
+
+Passwords are entered without echo, hashed before storage, and never printed by
+the commands. The source database is opened read-only. See
+[docs/W6A2_FACILITATOR_GUIDE.md](docs/W6A2_FACILITATOR_GUIDE.md) for the
+participant reset, verification, server-start, and cleanup steps. Do not copy
+participant data back into `instance/salon.sqlite`.
 
 ---
 

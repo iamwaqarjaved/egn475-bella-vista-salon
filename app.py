@@ -166,7 +166,15 @@ APPOINTMENT_STATUS_ACTION_LABELS = {
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev")
 os.makedirs(app.instance_path, exist_ok=True)
-app.config["DATABASE"] = os.path.join(app.instance_path, "salon.sqlite")
+database_path = os.environ.get(
+    "BELLA_VISTA_DATABASE",
+    os.path.join(app.instance_path, "salon.sqlite"),
+)
+if not database_path.strip():
+    raise RuntimeError("BELLA_VISTA_DATABASE must not be empty.")
+app.config["DATABASE"] = os.path.realpath(
+    os.path.abspath(os.path.expanduser(database_path))
+)
 db.init_app(app)
 
 
