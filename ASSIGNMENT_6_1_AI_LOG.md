@@ -901,3 +901,24 @@ The first full run executed 139 tests and failed three assertions that assumed t
 - Focused run: `.venv/bin/python -m unittest tests.test_error_pages tests.test_appointment_persistence tests.test_service_creation tests.test_service_edit -v` — 72 tests passed.
 - Full run: `.venv/bin/python -m unittest discover -s tests -v` — 139 tests passed.
 - `git diff --check` passed. The test fixtures copy the local DB to temporary databases; a read-only check after the runs found 3 users, 7 services, and 9 appointments in `instance/salon.sqlite`. No database initialization, migration, provisioning, or write command was run for this task.
+
+## Brand and navigation polish — User prompt (verbatim)
+
+```text
+can you analysis this snap app logo and navigation, needs professional look. Please make it.
+```
+
+## Brand and navigation polish — Implementation record
+
+- **Screenshot analysis:** The header used a plain text brand that broke into three lines, staff navigation labels wrapped at word boundaries, and the logout control became too narrow. The rendered CSS viewport was 752px.
+- **Changed:** Replaced the text-only brand with a compact BV monogram and Bella Vista / Salon wordmark; added balanced navigation spacing, a primary action for Register / Book / New Service, and a readable pill-style logout control. Desktop keeps the brand and navigation on one row; widths at or below 900px place the brand above centered, wrapping links. Small-screen spacing tightens while labels remain intact.
+- **Preserved:** Pico CSS, existing green/cream theme, all role-specific links, route logic, and authorization.
+- **Responsive verification:** Used an isolated temporary database and browser preview. Staff navigation was checked at 1280px (single row), 752px (centered two-row wrap), 390px, and 320px. Document width matched each viewport, the wordmark stayed on one line, and logout remained at least 88px wide on phone widths. The temporary server did not use the live database.
+- **Regression coverage:** Updated shared-layout tests to verify the logo/wordmark for guest, client, and staff, and the desktop/tablet responsive CSS contract.
+
+### Validation record
+
+- Focused run: `.venv/bin/python -m unittest tests.test_error_pages -v` — 10 tests passed.
+- Full run: `.venv/bin/python -m unittest discover -s tests -v` — 139 tests passed.
+- Browser preview: checked staff navigation at 1280px, 752px, 390px, and 320px. Desktop stayed in a single row; narrower widths stacked the wordmark above centered links; document width matched viewport at each size and the logout control measured 88px wide at 390px and 320px. Captured a browser screenshot at 752px.
+- `git diff --check` passed. The preview used a temporary database and test-only staff account; no live database write or provisioning command was run.

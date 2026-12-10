@@ -158,6 +158,11 @@ class ErrorPageTests(unittest.TestCase):
         client_page = self.client.get("/").get_data(as_text=True)
         staff_page = self.staff.get("/").get_data(as_text=True)
 
+        for page in (guest_page, client_page, staff_page):
+            self.assertIn('aria-label="Bella Vista Salon home"', page)
+            self.assertIn('class="brand-mark" aria-hidden="true">BV</span>', page)
+            self.assertIn('class="brand-name">Bella Vista</span>', page)
+
         self.assertIn('href="/login"', guest_page)
         self.assertIn('href="/register"', guest_page)
         self.assertNotIn('href="/calendar"', guest_page)
@@ -175,22 +180,24 @@ class ErrorPageTests(unittest.TestCase):
         self.assertNotIn('href="/book"', staff_page)
         self.assertNotIn('href="/appointments"', staff_page)
 
-    def test_mobile_navigation_styles_stack_and_keep_labels_readable(self):
+    def test_navigation_styles_keep_desktop_row_and_stack_at_narrow_widths(self):
         base_template = (
             ROOT / "templates" / "base.html"
         ).read_text(encoding="utf-8")
-        mobile_styles = base_template.split(
-            "@media (max-width: 600px)",
+        navigation_styles = base_template.split(
+            "</style>",
             maxsplit=1,
-        )[1].split("</style>", maxsplit=1)[0]
+        )[0]
 
-        self.assertIn("flex-direction: column;", mobile_styles)
-        self.assertIn("justify-content: center;", mobile_styles)
-        self.assertIn("flex-wrap: wrap;", mobile_styles)
-        self.assertIn("white-space: nowrap;", mobile_styles)
-        self.assertIn("word-break: keep-all;", mobile_styles)
-        self.assertIn("min-width: 5.5rem;", mobile_styles)
-        self.assertIn("padding: 0;", mobile_styles)
+        self.assertIn(".site-links {", navigation_styles)
+        self.assertIn("flex-wrap: nowrap;", navigation_styles)
+        self.assertIn("@media (max-width: 900px)", navigation_styles)
+        self.assertIn("flex-direction: column;", navigation_styles)
+        self.assertIn("justify-content: center;", navigation_styles)
+        self.assertIn("flex-wrap: wrap;", navigation_styles)
+        self.assertIn("white-space: nowrap;", navigation_styles)
+        self.assertIn("min-width: 5.5rem;", navigation_styles)
+        self.assertIn("prefers-reduced-motion: reduce", navigation_styles)
 
 
 if __name__ == "__main__":

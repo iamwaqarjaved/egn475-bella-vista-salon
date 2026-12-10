@@ -25,110 +25,272 @@
         background-color: #faf8f4;
       }
 
-      .nav-logout {
-        margin: 0;
+      .site-header {
+        padding-block: 0.75rem;
+        margin-bottom: 1.5rem;
+        border-bottom: 1px solid rgba(66, 99, 79, 0.14);
       }
 
-      .nav-login {
-        width: auto;
+      .site-nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        min-width: 0;
+        gap: 1rem 2rem;
+        padding-block: 0.25rem;
+      }
+
+      .site-nav > ul {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
         margin: 0;
-        padding: 0.45rem 0.85rem;
+        padding: 0;
+        list-style: none;
+      }
+
+      .site-nav > ul > li {
+        flex: 0 0 auto;
+        padding: 0;
+      }
+
+      .site-brand {
+        flex: 0 0 auto;
+      }
+
+      .brand-lockup {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.7rem;
+        margin: 0;
+        padding: 0;
+        color: var(--pico-primary);
+        text-decoration: none;
         white-space: nowrap;
       }
 
-      .nav-logout button {
-        width: auto;
+      .brand-lockup:hover {
+        text-decoration: none;
+      }
+
+      .brand-mark {
+        display: grid;
+        flex: 0 0 2.8rem;
+        width: 2.8rem;
+        height: 2.8rem;
+        place-items: center;
+        border-radius: 0.9rem;
+        background: var(--pico-primary-background);
+        box-shadow: 0 4px 12px rgba(66, 99, 79, 0.18);
+        color: var(--pico-primary-inverse);
+        font-size: 0.82rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+      }
+
+      .brand-copy {
+        display: block;
+      }
+
+      .brand-name {
+        display: block;
+        color: #34513f;
+        font-size: 1.04rem;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        line-height: 1.1;
+      }
+
+      .brand-tagline {
+        display: block;
+        margin-top: 0.14rem;
+        color: #748176;
+        font-size: 0.62rem;
+        font-weight: 700;
+        letter-spacing: 0.19em;
+        line-height: 1.2;
+        text-transform: uppercase;
+      }
+
+      .site-links {
+        flex: 1 1 auto;
+        justify-content: flex-end;
+        flex-wrap: nowrap;
+        min-width: 0;
+        gap: 0.2rem;
+      }
+
+      .site-links a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 2.5rem;
         margin: 0;
-        padding-block: 0.4rem;
+        padding: 0.5rem 0.68rem;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        color: #36513f;
+        font-size: 0.93rem;
+        font-weight: 600;
+        line-height: 1.15;
+        text-decoration: none;
+        white-space: nowrap;
+        transition:
+          background-color 0.18s ease,
+          color 0.18s ease,
+          border-color 0.18s ease;
+      }
+
+      .site-links > li > a:hover {
+        background-color: rgba(66, 99, 79, 0.08);
+        text-decoration: none;
+      }
+
+      .site-links .nav-login {
+        border-color: rgba(66, 99, 79, 0.2);
+        padding-inline: 0.85rem;
+      }
+
+      .site-links .nav-register,
+      .site-links .nav-primary {
+        border-color: var(--pico-primary-background);
+        background: var(--pico-primary-background);
+        color: var(--pico-primary-inverse);
+        padding-inline: 0.95rem;
+      }
+
+      .site-links .nav-register:hover,
+      .site-links .nav-primary:hover {
+        border-color: var(--pico-primary-hover-background);
+        background: var(--pico-primary-hover-background);
+        color: var(--pico-primary-inverse);
+      }
+
+      .site-links > li > form {
+        margin: 0;
+      }
+
+      .site-links .nav-logout-button {
+        box-sizing: border-box;
+        width: auto;
+        min-width: 5.5rem;
+        min-height: 2.5rem;
+        margin: 0;
+        padding: 0.45rem 0.85rem;
+        border-color: rgba(66, 99, 79, 0.38);
+        border-radius: 999px;
+        color: var(--pico-primary);
+        font-size: 0.93rem;
+        line-height: 1;
+        white-space: nowrap;
+      }
+
+      .site-links .nav-logout-button:hover {
+        background: rgba(66, 99, 79, 0.08);
+      }
+
+      @media (max-width: 900px) {
+        .site-nav {
+          flex-direction: column;
+          gap: 0.45rem;
+        }
+
+        .site-links {
+          justify-content: center;
+          flex-wrap: wrap;
+          width: 100%;
+          gap: 0.2rem 0.35rem;
+        }
       }
 
       @media (max-width: 600px) {
-        header.container nav {
-          align-items: center;
-          flex-direction: column;
-          gap: 0.25rem;
+        .site-header {
+          padding-block: 0.55rem;
+          margin-bottom: 1.25rem;
         }
 
-        header.container nav > ul:first-child {
-          flex: 0 0 auto;
-          justify-content: center;
-          width: 100%;
-          margin: 0;
-          padding: 0;
+        .site-nav {
+          gap: 0.4rem;
         }
 
-        header.container nav > ul:first-child li,
-        header.container nav > ul:first-child a {
-          white-space: nowrap;
+        .brand-mark {
+          flex-basis: 2.5rem;
+          width: 2.5rem;
+          height: 2.5rem;
         }
 
-        header.container nav > ul:last-child {
-          flex: 0 0 auto;
-          flex-wrap: wrap;
-          justify-content: center;
-          align-items: center;
-          gap: 0.25rem 0.5rem;
-          max-width: 100%;
-          min-width: 0;
-          width: 100%;
-          margin-inline: 0;
-          padding: 0;
+        .site-links {
+          gap: 0.15rem 0.25rem;
         }
 
-        header.container nav > ul:last-child > li {
-          flex: 0 0 auto;
-          width: auto;
-          white-space: nowrap;
+        .site-links a {
+          min-height: 2.4rem;
+          padding: 0.45rem 0.58rem;
+          font-size: 0.88rem;
         }
 
-        header.container nav > ul:last-child > li > a {
-          white-space: nowrap;
-          overflow-wrap: normal;
-          word-break: keep-all;
-        }
-
-        header.container nav > ul:last-child > li > form {
-          display: flex;
-          align-items: center;
-        }
-
-        .nav-logout button {
-          box-sizing: border-box;
+        .site-links .nav-logout-button {
           min-width: 5.5rem;
-          padding: 0.55rem 0.9rem;
-          white-space: nowrap;
+          padding-inline: 0.75rem;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .site-links a {
+          transition: none;
         }
       }
     </style>
     {% block styles %}{% endblock %}
   </head>
   <body>
-    <header class="container">
-      <nav aria-label="Main navigation">
-        <ul>
-          <li><a href="{{ url_for('home') }}"><strong>Bella Vista Salon</strong></a></li>
+    <header class="container site-header">
+      <nav class="site-nav" aria-label="Main navigation">
+        <ul class="site-brand">
+          <li>
+            <a
+              class="brand-lockup"
+              href="{{ url_for('home') }}"
+              aria-label="Bella Vista Salon home"
+            >
+              <span class="brand-mark" aria-hidden="true">BV</span>
+              <span class="brand-copy">
+                <span class="brand-name">Bella Vista</span>
+                <span class="brand-tagline">Salon</span>
+              </span>
+            </a>
+          </li>
         </ul>
-        <ul>
+        <ul class="site-links">
           <li><a href="{{ url_for('home') }}">Home</a></li>
           <li><a href="{{ url_for('services') }}">Services</a></li>
           {% if g.user is none %}
-            <li><a href="{{ url_for('login') }}">Log in</a></li>
-            <li><a href="{{ url_for('register') }}">Register</a></li>
+            <li><a class="nav-login" href="{{ url_for('login') }}">Log in</a></li>
+            <li><a class="nav-register" href="{{ url_for('register') }}">Register</a></li>
           {% elif g.user.role == "client" %}
-            <li><a href="{{ url_for('book') }}">Book an Appointment</a></li>
+            <li>
+              <a class="nav-primary" href="{{ url_for('book') }}">
+                Book an Appointment
+              </a>
+            </li>
             <li><a href="{{ url_for('appointment_history') }}">My Appointments</a></li>
             <li>
               <form class="nav-logout" action="{{ url_for('logout') }}" method="post">
-                <button class="outline secondary" type="submit">Log out</button>
+                <button class="outline secondary nav-logout-button" type="submit">Log out</button>
               </form>
             </li>
           {% elif g.user.role == "staff" %}
             <li><a href="{{ url_for('staff_calendar') }}">Staff Calendar</a></li>
             <li><a href="{{ url_for('services_admin') }}">Services Admin</a></li>
-            <li><a href="{{ url_for('create_service') }}">New Service</a></li>
+            <li>
+              <a class="nav-primary" href="{{ url_for('create_service') }}">
+                New Service
+              </a>
+            </li>
             <li>
               <form class="nav-logout" action="{{ url_for('logout') }}" method="post">
-                <button class="outline secondary" type="submit">Log out</button>
+                <button class="outline secondary nav-logout-button" type="submit">Log out</button>
               </form>
             </li>
           {% endif %}

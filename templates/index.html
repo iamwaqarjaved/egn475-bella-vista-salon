@@ -29,7 +29,7 @@
           </a>
         {% elif g.user.role == "staff" %}
           <a href="{{ url_for('staff_calendar') }}" role="button">Open Staff Calendar</a>
-          <a href="{{ url_for('services_admin') }}" class="secondary">
+          <a href="{{ url_for('services_admin') }}" role="button" class="secondary">
             Manage Services
           </a>
         {% endif %}
