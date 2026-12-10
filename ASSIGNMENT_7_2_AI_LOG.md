@@ -75,3 +75,106 @@ Do not fabricate test results. Do not commit if validation fails. Report the cha
 - `tests/test_secret_config.py`
 - `README.md`
 - `ASSIGNMENT_7_2_AI_LOG.md`
+
+## Fix #2 — BBA-04: service price range
+
+### Actual user prompt
+
+```text
+You are implementing **Fix #2 for EGN 475 Week 7 Assignment 7.2 — Bella Vista Salon**.
+
+**Bug:** BBA-04 — Extremely large service prices cause an unhandled HTTP 500.
+
+**Verified reproduction:**
+
+- Submitting a 500-digit positive price through service creation returned HTTP 500.
+- The server logged `OverflowError: Python int too large to convert to SQLite INTEGER`.
+- No service record was created.
+**Previous fix:** BBA-01 is committed as:
+`e051bb8` — `Fix #1: require deployment session secret`
+
+Do not modify or undo Fix #1.
+
+### Scope
+Fix BBA-04 only. Inspect the current implementation before changing anything. Do not modify login behavior, appointment logic, or unrelated features.
+
+### Implementation requirements
+
+1. Trace the service-price validation and conversion path, including how prices are represented in SQLite.
+2. Establish the maximum value supported by the existing storage representation. Do not invent an arbitrary business price limit.
+3. Validate the value before performing a conversion or database operation that could overflow.
+4. Reject unsupported values with the application's normal validation response (HTTP 400).
+5. Keep existing valid price behavior unchanged, including positive prices with up to two decimal places.
+6. Ensure invalid prices do not create or modify service records.
+7. Apply the same protection to service editing if it uses the same validation/conversion path.
+
+### Regression tests
+Add tests demonstrating:
+
+- A 500-digit positive price returns HTTP 400 rather than HTTP 500.
+- No service is created from that invalid submission.
+- A valid ordinary price is still accepted.
+- Zero and negative prices remain rejected.
+- The maximum supported representable price is handled correctly.
+- A value above that maximum is rejected without a traceback or database error.
+- If the edit path shares this logic, an invalid edit leaves the existing service unchanged.
+The tests must fail against the old behavior and pass against the corrected implementation.
+
+Use the existing test fixtures and isolated database. Do not use a production database.
+
+### Validation
+Run the targeted service validation tests first, followed by:
+
+`.venv/bin/python -m pytest -v`
+
+Then run:
+
+`git diff --check`
+
+Inspect the full diff and verify that only files required for this fix were changed.
+
+### Documentation and commit
+Update `ASSIGNMENT_7_2_AI_LOG.md` with:
+
+- This actual prompt.
+- Copilot's actual changes.
+- Tests actually run and their real results.
+- Any decisions about the supported price range.
+- Keep/Change/Reject reasoning.
+Do not invent test results.
+
+Only commit if all tests pass and the staged diff is limited to this fix:
+
+`Fix #2: validate service price range`
+
+Report the changed files, test results, commit hash, and remaining limitations.
+
+Do not push yet. Do not begin Fix #3.
+```
+
+### Copilot implementation summary
+
+- Defined the maximum service price from SQLite's signed 64-bit `INTEGER` cents range: `2**63 - 1` cents, or `$92,233,720,368,547,758.07`.
+- Added a shared validation check before either service-creation or service-edit conversion and database writes. Values above the storage limit receive the normal HTTP 400 form response.
+- Extended isolated creation tests to verify the maximum cents value is stored exactly, the one-cent-over value and 500-digit value are rejected without inserting a service, and an ordinary `$12.50` price remains stored as `1250` cents.
+- Added an edit-path regression proving an invalid extreme price returns 400 and leaves the existing service unchanged.
+
+### Supported price range decision
+
+The boundary is not a business price cap: it is the largest integer representable in the existing SQLite `price_cents INTEGER` column. The maximum accepted price with two decimal places is `$92,233,720,368,547,758.07`; `$92,233,720,368,547,758.08` exceeds the storage range and is rejected.
+
+**Decision: Kept.** This uses the existing storage limit, preserves ordinary positive two-decimal prices and existing zero/negative validation, and applies the same shared validator to create and edit. The regression tests failed against the old behavior as HTTP 500 responses before the validator change.
+
+### Tests performed
+
+- Before implementation, targeted service tests: **3 failed, 36 passed, 15 subtests passed**. The max-plus-one, 500-digit create, and 500-digit edit cases reproduced HTTP 500.
+- After implementation, targeted: `.venv/bin/python -m pytest -v tests/test_service_creation.py tests/test_service_edit.py` — **37 passed, 17 subtests passed**.
+- Full suite: `.venv/bin/python -m pytest -v` — **189 passed, 71 subtests passed in 25.62s**.
+- `git diff --check` — passed.
+
+### Files changed for Fix #2
+
+- `app.py`
+- `tests/test_service_creation.py`
+- `tests/test_service_edit.py`
+- `ASSIGNMENT_7_2_AI_LOG.md`

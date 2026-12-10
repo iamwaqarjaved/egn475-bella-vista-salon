@@ -163,6 +163,9 @@ APPOINTMENT_STATUS_ACTION_LABELS = {
     "Canceled": "Cancel",
 }
 
+MAX_SERVICE_PRICE_CENTS = (1 << 63) - 1
+MAX_SERVICE_PRICE = Decimal(MAX_SERVICE_PRICE_CENTS) / Decimal("100")
+
 app = Flask(__name__)
 secret_key = os.environ.get("SECRET_KEY")
 if not secret_key or not secret_key.strip():
@@ -298,6 +301,10 @@ def validate_service_form(form):
             errors.append("Price must be greater than $0.00.")
         elif price.as_tuple().exponent < -2:
             errors.append("Price must have no more than two decimal places.")
+        elif price > MAX_SERVICE_PRICE:
+            errors.append(
+                f"Price must not exceed ${MAX_SERVICE_PRICE:,.2f}."
+            )
 
     return errors
 

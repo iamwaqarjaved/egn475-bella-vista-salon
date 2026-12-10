@@ -240,6 +240,19 @@ class ServiceEditTests(unittest.TestCase):
                 )
                 self.assertIn(f'value="{invalid_price}"'.encode(), response.data)
 
+    def test_extreme_price_edit_is_rejected_without_changing_service(self):
+        original_propagation = app.config.get("PROPAGATE_EXCEPTIONS")
+        app.config["PROPAGATE_EXCEPTIONS"] = False
+        try:
+            response = self.assert_rejected(
+                "Price must not exceed",
+                price="9" * 500,
+            )
+        finally:
+            app.config["PROPAGATE_EXCEPTIONS"] = original_propagation
+
+        self.assertNotIn(b"Traceback", response.data)
+
     def test_all_submitted_values_are_preserved_after_validation_errors(self):
         response = self.post_form(
             name="  Submitted Name  ",

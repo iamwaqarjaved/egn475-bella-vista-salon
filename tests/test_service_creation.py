@@ -104,6 +104,12 @@ class ServiceCreationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.headers["Location"], "/services")
         self.assertEqual(self.service_count(), initial_count + 1)
+        with sqlite3.connect(self.test_database) as database:
+            price_cents = database.execute(
+                "SELECT price_cents FROM services WHERE name = ?",
+                ("Test Service",),
+            ).fetchone()[0]
+        self.assertEqual(price_cents, 1250)
 
         services_response = self.client.get(response.headers["Location"])
         self.assertEqual(services_response.status_code, 200)
@@ -158,6 +164,35 @@ class ServiceCreationTests(unittest.TestCase):
             price="12.500",
         )
         self.assertIn(b'value="12.500"', response.data)
+
+    def test_maximum_sqlite_integer_price_is_accepted(self):
+        response = self.post_form(
+            name="Maximum Price Service",
+            price="92233720368547758.07",
+        )
+
+        self.assertEqual(response.status_code, 302)
+        with sqlite3.connect(self.test_database) as database:
+            price_cents = database.execute(
+                "SELECT price_cents FROM services WHERE name = ?",
+                ("Maximum Price Service",),
+            ).fetchone()[0]
+        self.assertEqual(price_cents, 9223372036854775807)
+
+    def test_price_above_sqlite_integer_limit_is_rejected(self):
+        for price in ("92233720368547758.08", "9" * 500):
+            with self.subTest(price_length=len(price)):
+                original_propagation = app.config.get("PROPAGATE_EXCEPTIONS")
+                app.config["PROPAGATE_EXCEPTIONS"] = False
+                try:
+                    response = self.assert_rejected(
+                        "Price must not exceed",
+                        price=price,
+                    )
+                finally:
+                    app.config["PROPAGATE_EXCEPTIONS"] = original_propagation
+
+                self.assertNotIn(b"Traceback", response.data)
 
     def test_all_submitted_values_are_preserved_after_validation_failure(self):
         response = self.post_form(
