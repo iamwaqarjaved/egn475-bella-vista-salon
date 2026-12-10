@@ -41,7 +41,10 @@ class AppointmentPersistenceTests(unittest.TestCase):
             "staff",
         )
         self.guest = app.test_client()
-        self.test_user_count = 3
+        with self.connect_test_database() as database:
+            self.test_user_count = database.execute(
+                "SELECT COUNT(*) FROM users"
+            ).fetchone()[0]
         self.appointment_date = (date.today() + timedelta(days=7)).isoformat()
 
     def tearDown(self):

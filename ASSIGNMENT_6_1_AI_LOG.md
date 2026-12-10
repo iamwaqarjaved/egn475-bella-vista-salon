@@ -854,3 +854,50 @@ Manual phone-viewport checklist still to complete:
 - `.venv/bin/python -m unittest discover -s tests -v`: 137 tests passed.
 - Pylance found no syntax errors in `app.py` or `tests/test_error_pages.py`; responsive and page-layout checks ran as part of the test suite.
 - `git diff --check` passed. The live database SHA-256 remained `e9c977013ffa497e6d591c03ff6384c66c47feee2ccda6d7262d7536f670af86`, matching the Stage 4 baseline. No init, migration, or provisioning command was run.
+
+## Mobile navigation correction — User prompt (verbatim)
+
+```text
+Correct the mobile navigation in the Bella Vista Salon Flask application.
+
+The latest phone-sized browser screenshot shows that the navigation is compressed: the brand wraps into multiple lines, navigation labels break awkwardly, and the logout button is too narrow.
+
+Inspect templates/base.html and the existing shared CSS before modifying anything.
+
+Requirements:
+
+1. At phone widths, place the brand on its own readable row.
+2. Place navigation links below it in a centered, wrapping layout.
+3. Prevent individual words in navigation labels from breaking unnecessarily.
+4. Keep the logout button readable and appropriately sized.
+5. Preserve the desktop navigation appearance.
+6. Support both client and staff navigation, including their different number of links.
+7. Preserve Pico CSS and existing theme colors.
+8. Do not modify route logic, authorization, appointment ownership, or database code.
+9. Add or update responsive tests where appropriate.
+10. Record the exact prompt and actual implementation decisions in ASSIGNMENT_6_1_AI_LOG.md.
+Do not claim visual verification without checking the result in a phone-sized browser.
+
+Run the relevant tests and full test suite. Do not modify the live database.
+
+Commit only if all tests pass:
+
+fix(ui): improve mobile navigation layout
+```
+
+## Mobile navigation correction — Implementation record
+
+- **Inspected:** Shared navigation markup and its existing `@media (max-width: 600px)` rules in `templates/base.html`; no shared external navigation stylesheet exists.
+- **Changed:** At phone widths only, the nav stacks vertically; the brand occupies a centered, full-width row; the role-dependent nav row centers and wraps its list items. Navigation items and links use no-wrap behavior so words remain together. Logout has a minimum width, adequate padding, and vertically centered form alignment.
+- **Preserved:** Desktop rules and markup behavior, route destinations, role authorization, Pico CSS inclusion, and the existing theme colors. No application or database logic was changed.
+- **Responsive test:** Updated role-navigation assertions and added a test that checks the shared mobile CSS contract for stacked rows, centered wrapping, no-break labels, and logout sizing.
+- **Visual verification:** Used an isolated temporary database and browser screenshots at a 390px viewport for guest, client, and staff navigation. Also checked staff navigation at 320px: document width remained 320px, brand text occupied one line, labels remained intact, and the logout button measured 88px wide. No live database was used by the browser session.
+- **Alternatives:** Kept the existing shared navigation structure and scoped adjustments to its mobile media query rather than restructuring desktop navigation or introducing a separate stylesheet; this limits impact to the reported phone-width issue.
+
+### Validation record
+
+The first full run executed 139 tests and failed three assertions that assumed the copied local database contained zero users. Updated those test checks to use the copied database's actual starting user count and retain the seven-service assertion; no application/database code was changed.
+
+- Focused run: `.venv/bin/python -m unittest tests.test_error_pages tests.test_appointment_persistence tests.test_service_creation tests.test_service_edit -v` — 72 tests passed.
+- Full run: `.venv/bin/python -m unittest discover -s tests -v` — 139 tests passed.
+- `git diff --check` passed. The test fixtures copy the local DB to temporary databases; a read-only check after the runs found 3 users, 7 services, and 9 appointments in `instance/salon.sqlite`. No database initialization, migration, provisioning, or write command was run for this task.

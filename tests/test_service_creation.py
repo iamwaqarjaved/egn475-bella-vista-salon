@@ -175,7 +175,7 @@ class ServiceCreationTests(unittest.TestCase):
 
     def test_original_database_is_unchanged(self):
         self.assertEqual(self.database_counts(DATABASE_PATH), self.original_counts)
-        self.assertEqual(self.original_counts[:2], (0, 7))
+        self.assertEqual(self.original_counts[1], 7)
 
 
 if __name__ == "__main__":

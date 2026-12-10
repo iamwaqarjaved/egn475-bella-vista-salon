@@ -164,13 +164,33 @@ class ErrorPageTests(unittest.TestCase):
 
         self.assertIn('href="/book"', client_page)
         self.assertIn('href="/appointments"', client_page)
+        self.assertIn("Log out", client_page)
         self.assertNotIn('href="/calendar"', client_page)
         self.assertNotIn('href="/services/admin"', client_page)
 
         self.assertIn('href="/calendar"', staff_page)
         self.assertIn('href="/services/admin"', staff_page)
+        self.assertIn('href="/admin/services/new"', staff_page)
+        self.assertIn("Log out", staff_page)
         self.assertNotIn('href="/book"', staff_page)
         self.assertNotIn('href="/appointments"', staff_page)
+
+    def test_mobile_navigation_styles_stack_and_keep_labels_readable(self):
+        base_template = (
+            ROOT / "templates" / "base.html"
+        ).read_text(encoding="utf-8")
+        mobile_styles = base_template.split(
+            "@media (max-width: 600px)",
+            maxsplit=1,
+        )[1].split("</style>", maxsplit=1)[0]
+
+        self.assertIn("flex-direction: column;", mobile_styles)
+        self.assertIn("justify-content: center;", mobile_styles)
+        self.assertIn("flex-wrap: wrap;", mobile_styles)
+        self.assertIn("white-space: nowrap;", mobile_styles)
+        self.assertIn("word-break: keep-all;", mobile_styles)
+        self.assertIn("min-width: 5.5rem;", mobile_styles)
+        self.assertIn("padding: 0;", mobile_styles)
 
 
 if __name__ == "__main__":
