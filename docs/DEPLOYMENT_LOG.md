@@ -76,3 +76,42 @@ The deployment date and live workflow test dates were not recorded. The source c
 - The deployment date and PythonAnywhere test execution date were not recorded.
 - External tester feedback remains a placeholder pending the tester's actual recorded comments.
 - The exact WSGI file path and server-side environment configuration are not reproduced here; secrets must remain private.
+
+## 10. Demo Account and End-to-End Verification
+
+- **Verification date:** December 15, 2026
+- **Performed by:** Project owner, manually on the live application.
+
+### Demo accounts
+
+- Client demo username: `bella-vista-demo-client`. Registration and login succeeded on the live website. This is a test-only demonstration account.
+- Staff demo username: `bella-vista-staff`. The account was already provisioned on PythonAnywhere, and staff login succeeded. Its password is a dedicated test-only password.
+- Both demo passwords are shared privately with the instructor and are intentionally omitted from this public log.
+
+### Appointment workflow
+
+The project owner completed and verified this workflow on the live application:
+
+1. Registered and signed in as the client demo account.
+2. Created appointment **#8** for **Haircut** on **December 22, 2026 at 10:00 AM**, with a **45-minute** duration. Its initial status was **Pending**.
+3. Signed out of the client account and signed in as the staff demo account.
+4. Opened Staff Calendar, located the Demo Client appointment, and changed its status to **Confirmed**.
+5. Signed out of the staff account, signed back in as the client demo account, and verified appointment **#8** displayed **Confirmed** in My Appointments.
+
+**Result:** Client registration and authentication, appointment creation, staff authorization and status management, and client-side status synchronization were manually verified. These were live functional checks, not a pytest run.
+
+### Attribution and deployment state
+
+- The project owner performed the account, browser, and appointment actions. Copilot assisted with documenting owner-reported results; it did not deploy the application, log in, or conduct the live tests.
+- The deployed application source remains commit `419b125` (v0.3). The latest GitHub documentation commit is `25f7d32` and contains documentation changes only. No redeployment after that documentation commit is claimed.
+- The PythonAnywhere pytest failures and the historical local test result recorded in Section 8 are unchanged. The live workflow result above does not resolve or replace either test result.
+
+### Screenshot evidence status
+
+The project owner supplied new genuine screenshots using synthetic demonstration appointment data:
+
+- `my-appointments.png` shows appointment **#8** for Haircut on December 22, 2026 at 10:00 AM, with a 45-minute duration and **Confirmed** status.
+- `staff-calendar.png` shows the matching Demo Client appointment in the staff calendar as **Confirmed**.
+- `my-appointments-pending.png` shows appointment **#8** before staff confirmation, with **Pending** status.
+
+At the initial screenshot review, the README displayed only the confirmed client and staff views; the services and booking-review images were withheld because the former shows browser-profile UI and the latter contains details from an earlier live booking. The project owner subsequently requested that the README use all four core screenshot paths. The README now renders `services.png`, `booking-form.png`, `my-appointments.png`, and `staff-calendar.png`; the screenshots were not edited. The supplementary `my-appointments-pending.png` image is not included in the gallery. The confirmed and pending appointment screenshots are owner-supplied evidence using synthetic demonstration appointment data. This documentation update does not change the manually performed workflow or test history recorded above.
