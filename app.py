@@ -821,6 +821,73 @@ def booking_review():
             400,
         )
 
+    database.execute("BEGIN IMMEDIATE")
+    service = database.execute(
+        """
+        SELECT id, name, description, duration_minutes, price_cents
+        FROM services
+        WHERE id = ? AND active = 1
+        """,
+        (service_id,),
+    ).fetchone()
+    if service is None:
+        database.rollback()
+        errors.append("This service is unavailable. Choose an active service.")
+        return (
+            render_template(
+                "review_confirm.html",
+                service=None,
+                form_data=form_data,
+                errors=errors,
+                display_date=display_appointment_date(form_data["appointment_date"]),
+                display_time=display_appointment_time(form_data["appointment_time"]),
+            ),
+            400,
+        )
+
+    appointment_start = datetime.strptime(form_data["appointment_time"], "%H:%M")
+    start_minute = appointment_start.hour * 60 + appointment_start.minute
+    end_minute = start_minute + service["duration_minutes"]
+    existing_appointments = database.execute(
+        """
+        SELECT a.time, s.duration_minutes
+        FROM appointments AS a
+        JOIN services AS s ON s.id = a.service_id
+        WHERE a.date = ? AND a.status IN ('Pending', 'Confirmed')
+        """,
+        (form_data["appointment_date"],),
+    ).fetchall()
+    for appointment in existing_appointments:
+        existing_start = datetime.strptime(appointment["time"], "%H:%M")
+        existing_start_minute = existing_start.hour * 60 + existing_start.minute
+        existing_end_minute = (
+            existing_start_minute + appointment["duration_minutes"]
+        )
+        overlaps = (
+            start_minute < existing_end_minute
+            and existing_start_minute < end_minute
+        )
+        if overlaps:
+            database.rollback()
+            errors.append(
+                "This time overlaps an existing appointment. Please choose another time."
+            )
+            return (
+                render_template(
+                    "review_confirm.html",
+                    service=service,
+                    form_data=form_data,
+                    errors=errors,
+                    display_date=display_appointment_date(
+                        form_data["appointment_date"]
+                    ),
+                    display_time=display_appointment_time(
+                        form_data["appointment_time"]
+                    ),
+                ),
+                400,
+            )
+
     appointment_cursor = database.execute(
         """
         INSERT INTO appointments (
