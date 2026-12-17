@@ -19,11 +19,12 @@ Appointment requests handled manually can be difficult to track and coordinate. 
 - Browse active salon services, descriptions, durations, and prices.
 - Register as a client, sign in, and sign out. Public registration creates client accounts; staff accounts are provisioned separately.
 - Request an appointment by selecting a service, preferred date and time, and contact details, then review and submit the request.
+- During booking submission, the server prevents overlapping appointments using the selected service's duration. Pending and Confirmed appointments reserve their time; Canceled and Completed appointments do not block a time. Back-to-back appointments are permitted.
 - View a client’s own appointment history and status.
 - Let staff view the daily calendar and move appointments through supported statuses: Pending, Confirmed, Completed, or Canceled.
 - Let staff create, edit, and manage salon services.
 
-Appointment times are requests for staff review; the app does not promise that a requested time is available. The project does not process payments or send appointment notifications.
+Appointment times are requests for staff review; the app does not provide a live availability calendar or real-time visual slot selection. The project does not process payments or send appointment notifications.
 
 ## Screenshots
 
@@ -112,13 +113,13 @@ GitHub Copilot Chat assisted during iterative project development with Flask imp
 
 ## Known limitations
 
-- Appointment times are requested by clients and reviewed by staff; there is no live availability calendar or automatic conflict-prevention workflow.
+- Appointment times are requested by clients and reviewed by staff; there is no live availability calendar or real-time visual slot selection.
 - Appointment confirmation and status updates are manual staff actions.
 - Online payments, email/SMS reminders, native mobile apps, loyalty features, payroll, and third-party calendar integrations are not implemented.
 
 ## Future improvements
 
-- Add reliable availability checks and conflict prevention before accepting appointment requests.
+- Add a live availability calendar and real-time visual slot selection.
 - Add secure backup/migration guidance and deployment documentation.
 - Consider notifications, payment processing, or calendar integrations only if they become approved project requirements.
 

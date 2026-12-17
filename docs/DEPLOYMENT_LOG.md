@@ -115,3 +115,22 @@ The project owner supplied new genuine screenshots using synthetic demonstration
 - `my-appointments-pending.png` shows appointment **#8** before staff confirmation, with **Pending** status.
 
 At the initial screenshot review, the README displayed only the confirmed client and staff views; the services and booking-review images were withheld because the former shows browser-profile UI and the latter contains details from an earlier live booking. The project owner subsequently requested that the README use all four core screenshot paths. The README now renders `services.png`, `booking-form.png`, `my-appointments.png`, and `staff-calendar.png`; the screenshots were not edited. The supplementary `my-appointments-pending.png` image is not included in the gallery. The confirmed and pending appointment screenshots are owner-supplied evidence using synthetic demonstration appointment data. This documentation update does not change the manually performed workflow or test history recorded above.
+
+## 11. Appointment-overlap prevention deployment and live verification
+
+- **Deployment and verification date:** December 16, 2026.
+- **Repository:** `iamwaqarjaved/egn475-bella-vista-salon`.
+- **Branch:** `main`.
+- **Deployed commit:** `2d779ea`.
+- **Feature:** Server-side, duration-aware appointment-overlap prevention during booking submission.
+
+The project owner manually tested the deployed feature on the live PythonAnywhere application:
+
+1. Existing appointment **#8** was a **Haircut** scheduled for **December 22, 2026 at 10:00 AM**, with a **45-minute** duration and **Confirmed** status.
+2. The owner attempted to submit another Haircut booking for **December 22 at 10:30 AM**. The requested interval overlapped appointment #8.
+3. The application rejected the booking and displayed: **"This time overlaps an existing appointment. Please choose another time."**
+4. The client My Appointments page continued to show appointment **#8** as **Confirmed**, and no duplicate appointment was created.
+
+**Result:** The overlap-conflict path was manually verified on the live application by the project owner. This was a live manual check, not a pytest run. The local automated results reported during implementation are documented separately in [`W8A2_AI_LOG.md`](W8A2_AI_LOG.md); they are not PythonAnywhere test results. The historical PythonAnywhere pytest failure in Section 8 remains unchanged and is not resolved by this manual test.
+
+No production concurrency stress test, live back-to-back booking, or additional live appointment status-transition scenarios were performed as part of this verification.
